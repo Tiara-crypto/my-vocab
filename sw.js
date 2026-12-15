@@ -1,5 +1,5 @@
-const CACHE_NAME = 'my-vocab-shell-v8';
-const SHELL_URLS = ['./', './index.html'];
+const CACHE_NAME = 'my-vocab-shell-v9';
+const SHELL_URLS = ['./', './index.html', './examples-patch.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -34,21 +34,22 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isShell = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
-  if (!isShell) return;
+  const isHtmlShell = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+  const isPatchJs = url.pathname.endsWith('/examples-patch.js');
+  if (!isHtmlShell && !isPatchJs) return;
 
-  const shellIndexUrl = new URL('./index.html', self.registration.scope).href;
+  const cacheKey = new URL(isHtmlShell ? './index.html' : './examples-patch.js', self.registration.scope).href;
 
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       try {
         const fresh = await fetch(new Request(req.url, { cache: 'no-cache' }));
         if (fresh && fresh.ok) {
-          cache.put(shellIndexUrl, fresh.clone()).catch(() => {});
+          cache.put(cacheKey, fresh.clone()).catch(() => {});
         }
         return fresh;
       } catch (err) {
-        const cached = (await cache.match(shellIndexUrl)) || (await cache.match(req));
+        const cached = (await cache.match(cacheKey)) || (await cache.match(req));
         if (cached) return cached;
         throw err;
       }
