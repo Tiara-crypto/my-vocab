@@ -325,14 +325,18 @@
 
         <div id="quiz-options" class="grid grid-cols-1 gap-2.5"></div>
 
-        <div id="quiz-feedback" class="hidden rounded-xl p-3.5 text-sm space-y-2 animate-reveal">
+        <div id="quiz-feedback" class="hidden rounded-xl p-3.5 text-sm space-y-2.5 animate-reveal">
           <div id="quiz-fb-title" class="font-bold"></div>
           <div id="quiz-fb-ex" class="hidden text-xs leading-relaxed opacity-95"></div>
           <div id="quiz-fb-note" class="text-xs opacity-90 whitespace-pre-line"></div>
-          <div class="flex flex-wrap items-center gap-1.5 pt-1">
-            <button id="btn-quiz-star" type="button" class="px-2.5 py-1.5 rounded-lg card-surface text-xs font-semibold active:scale-[0.98] transition" style="color: var(--text);">☆ 加入重點星號</button>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btn-quiz-review" type="button" aria-pressed="false" class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition flex items-center justify-center gap-1">🔁 還沒熟悉</button>
+            <button id="btn-quiz-known" type="button" aria-pressed="false" class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition flex items-center justify-center gap-1">✓ 熟悉</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
             <button id="btn-quiz-speak-word" type="button" class="px-2.5 py-1.5 rounded-lg card-surface text-xs font-semibold active:scale-[0.98] transition" style="color: var(--text);">🔊 唸單字</button>
             <button id="btn-quiz-speak-ex" type="button" class="hidden px-2.5 py-1.5 rounded-lg card-surface text-xs font-semibold active:scale-[0.98] transition" style="color: var(--text);">🔊 唸例句</button>
+            <button id="btn-quiz-star" type="button" aria-label="標記重點星號" title="標記重點星號" class="ml-auto px-2.5 py-1.5 rounded-lg card-surface text-xs font-semibold active:scale-[0.98] transition" style="color: var(--text);">☆ 星號</button>
           </div>
         </div>
 
@@ -1436,9 +1440,18 @@
         fb.classList.remove('hidden');
         fb.style.backgroundColor = isRight ? 'var(--good-bg)' : 'var(--bad-bg)';
         fb.style.color = isRight ? 'var(--good)' : 'var(--bad)';
-        document.getElementById('quiz-fb-title').textContent = isRight
-          ? `答對了！${target.word} ＝ ${target.zh}`
-          : `答錯了（已加入待重刷）：${target.word} ＝ ${target.zh}`;
+        const curStatus = progress[target.id];
+        let fbTitle;
+        if (isRight) {
+          fbTitle = `答對了！${target.word} ＝ ${target.zh}`;
+        } else if (curStatus === 'known') {
+          fbTitle = `答錯了（已改為熟悉）：${target.word} ＝ ${target.zh}`;
+        } else if (curStatus === 'review') {
+          fbTitle = `答錯了（已標記還沒熟悉）：${target.word} ＝ ${target.zh}`;
+        } else {
+          fbTitle = `答錯了：${target.word} ＝ ${target.zh}`;
+        }
+        document.getElementById('quiz-fb-title').textContent = fbTitle;
         const fbEx = document.getElementById('quiz-fb-ex');
         if (target.ex && mode !== 'cloze') {
           fbEx.textContent = `例句：${target.ex}`;
@@ -1447,8 +1460,26 @@
           fbEx.classList.add('hidden');
         }
         document.getElementById('quiz-fb-note').textContent = target.note || '';
+
+        const qReviewBtn = document.getElementById('btn-quiz-review');
+        const qKnownBtn = document.getElementById('btn-quiz-known');
+        const isReview = curStatus === 'review';
+        const isKnown = curStatus === 'known';
+
+        qReviewBtn.textContent = isReview ? '🔁 已標記還沒熟悉' : '🔁 還沒熟悉';
+        qReviewBtn.setAttribute('aria-pressed', String(isReview));
+        qReviewBtn.style.backgroundColor = isReview ? 'var(--warn-bg)' : 'var(--surface)';
+        qReviewBtn.style.color = isReview ? 'var(--warn)' : 'var(--text)';
+        qReviewBtn.style.border = isReview ? '1.5px solid var(--warn)' : '1px solid var(--border)';
+
+        qKnownBtn.textContent = isKnown ? '✓ 已標記熟悉' : '✓ 熟悉';
+        qKnownBtn.setAttribute('aria-pressed', String(isKnown));
+        qKnownBtn.style.backgroundColor = 'var(--surface)';
+        qKnownBtn.style.color = isKnown ? 'var(--good)' : 'var(--text)';
+        qKnownBtn.style.border = isKnown ? '1.5px solid var(--good)' : '1px solid var(--border)';
+
         const qStarBtn = document.getElementById('btn-quiz-star');
-        qStarBtn.textContent = starred[target.id] ? '★ 已加星號' : '☆ 加入重點星號';
+        qStarBtn.textContent = starred[target.id] ? '★ 已星號' : '☆ 星號';
         const qSpeakExBtn = document.getElementById('btn-quiz-speak-ex');
         qSpeakExBtn.classList.toggle('hidden', !target.ex);
       } else {
@@ -1515,6 +1546,7 @@
         progress[qObj.target.id] = 'review';
         saveProgress();
         renderHeaderStats();
+        renderCategoryPills();
         state.quizNextLocked = true;
         if (state.quizNextLockTimer) clearTimeout(state.quizNextLockTimer);
         state.quizNextLockTimer = setTimeout(() => {
@@ -1852,6 +1884,30 @@
       state.quizWrongOnly = !state.quizWrongOnly;
       state.quizIdx = state.quizHistory.length - 1;
       nextQuizQuestion();
+    });
+
+    function setQuizWordProgress(nextStatus) {
+      if (!state.quizCurrent) return;
+      const target = state.quizCurrent.target;
+      if (progress[target.id] === nextStatus) {
+        delete progress[target.id];
+        showToast(nextStatus === 'known' ? `已取消熟悉標記：${target.word}` : `已取消還沒熟悉標記：${target.word}`);
+      } else {
+        progress[target.id] = nextStatus;
+        showToast(nextStatus === 'known' ? `已標記熟悉 ✓：${target.word}` : `已標記還沒熟悉（待重刷）：${target.word}`);
+      }
+      saveProgress();
+      renderHeaderStats();
+      renderCategoryPills();
+      renderQuiz();
+    }
+
+    document.getElementById('btn-quiz-review').addEventListener('click', () => {
+      setQuizWordProgress('review');
+    });
+
+    document.getElementById('btn-quiz-known').addEventListener('click', () => {
+      setQuizWordProgress('known');
     });
 
     document.getElementById('btn-quiz-star').addEventListener('click', () => {
