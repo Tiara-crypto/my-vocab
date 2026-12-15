@@ -1,10 +1,16 @@
-const CACHE_NAME = 'my-vocab-shell-v5';
+const CACHE_NAME = 'my-vocab-shell-v6';
 const SHELL_URLS = ['./', './index.html'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL_URLS))
+      .then((cache) => Promise.all(
+        SHELL_URLS.map((u) =>
+          fetch(new Request(u, { cache: 'no-cache' }))
+            .then((res) => (res && res.ok ? cache.put(u, res) : null))
+            .catch(() => null)
+        )
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -36,7 +42,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       try {
-        const fresh = await fetch(req);
+        const fresh = await fetch(new Request(req.url, { cache: 'no-cache' }));
         if (fresh && fresh.ok) {
           cache.put(shellIndexUrl, fresh.clone()).catch(() => {});
         }

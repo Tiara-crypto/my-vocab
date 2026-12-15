@@ -153,7 +153,7 @@
     <!-- Category Horizontal Pills -->
     <section aria-label="分類篩選" class="space-y-1.5">
       <div id="cat-pills" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
-      <div id="selected-cats-bar" class="hidden flex items-center gap-1.5 flex-wrap text-[11px] text-muted"></div>
+      <div id="selected-cats-bar" class="flex items-center gap-1.5 flex-wrap text-[11px] text-muted"></div>
     </section>
 
     <!-- Status Filter + Quick Controls -->
@@ -856,14 +856,15 @@
 
       const bar = document.getElementById('selected-cats-bar');
       if (bar) {
+        const hasBothPhrases = CATEGORIES.includes('⭐ 常考高頻片語') && CATEGORIES.includes('片語與慣用語');
+        const comboBtn = hasBothPhrases
+          ? '<button type="button" data-action="select-all-phrases" class="px-2 py-0.5 rounded-full card-surface font-medium hover:opacity-85 transition">⚡ 合併全部片語</button>'
+          : '';
         if (state.cats.length === 0) {
-          bar.classList.add('hidden');
-          bar.innerHTML = '';
+          bar.innerHTML = '<span>☑️ 可點選多個分類一起讀</span>' + comboBtn;
         } else if (state.cats.length === 1) {
-          bar.classList.remove('hidden');
-          bar.innerHTML = `<span>已選 1 個分類（可再點其他分類一起讀）</span><button type="button" data-action="clear-cats" class="underline hover:opacity-80 ml-1">重設為全部</button>`;
+          bar.innerHTML = '<span>☑️ 已選 1 個分類（再點其他分類可一起讀）</span>' + comboBtn + '<button type="button" data-action="clear-cats" class="underline hover:opacity-80 ml-1">重設為全部</button>';
         } else {
-          bar.classList.remove('hidden');
           const chips = state.cats.map(c =>
             `<button type="button" data-remove-cat="${escapeHtml(c)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full surface-2 hover:opacity-80">${escapeHtml(c)} <span aria-hidden="true">✕</span></button>`
           ).join('');
@@ -1425,6 +1426,15 @@
     });
 
     document.getElementById('selected-cats-bar').addEventListener('click', (e) => {
+      const comboBtn = e.target.closest('[data-action="select-all-phrases"]');
+      if (comboBtn) {
+        state.cats = ['⭐ 常考高頻片語', '片語與慣用語'].filter(c => CATEGORIES.includes(c));
+        state.listLimit = 60;
+        rebuildDeck();
+        state.quizCurrent = null;
+        renderAll();
+        return;
+      }
       const clearBtn = e.target.closest('[data-action="clear-cats"]');
       if (clearBtn) {
         state.cats = [];
@@ -1940,8 +1950,19 @@
 
     let swReg = null;
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      const hadController = !!navigator.serviceWorker.controller;
+      let swReloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !swReloading) {
+          swReloading = true;
+          window.location.reload();
+        }
+      });
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-        .then((reg) => { swReg = reg; })
+        .then((reg) => {
+          swReg = reg;
+          reg.update().catch(() => {});
+        })
         .catch(() => {});
     }
 
