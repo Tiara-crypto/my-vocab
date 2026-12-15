@@ -1544,12 +1544,16 @@
       container.innerHTML = slice.map(item => {
         const st = progress[item.id];
         const isStar = !!starred[item.id];
-        const badgeStyle = st === 'known'
-          ? 'background-color: var(--good-bg); color: var(--good);'
-          : (st === 'review' ? 'background-color: var(--warn-bg); color: var(--warn);' : '');
-        const badgeText = st === 'known' ? '✓ 熟記' : (st === 'review' ? '🔁 重刷' : '標記');
+        const isReview = st === 'review';
+        const isKnown = st === 'known';
+        const reviewStyle = isReview
+          ? 'background-color: var(--warn-bg); color: var(--warn); border: 1.5px solid var(--warn);'
+          : 'background-color: var(--surface-2); color: var(--muted); border: 1px solid var(--border);';
+        const knownStyle = isKnown
+          ? 'background-color: var(--good-bg); color: var(--good); border: 1.5px solid var(--good);'
+          : 'background-color: var(--surface-2); color: var(--muted); border: 1px solid var(--border);';
         return `
-          <div class="card-surface rounded-xl p-3.5 space-y-1.5" data-item-id="${item.id}">
+          <div class="card-surface rounded-xl p-3.5 space-y-2" data-item-id="${item.id}">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="flex items-baseline gap-2 flex-wrap">
@@ -1562,11 +1566,14 @@
               <div class="flex items-center gap-1 shrink-0">
                 <button type="button" class="list-star w-8 h-8 rounded-full surface-2 text-sm flex items-center justify-center ${isStar ? 'star-active' : 'text-muted'}" data-id="${item.id}" aria-label="重點星號">${isStar ? '★' : '☆'}</button>
                 <button type="button" class="list-speak w-8 h-8 rounded-full surface-2 text-sm flex items-center justify-center" data-word="${escapeHtml(item.word)}" aria-label="發音">🔊</button>
-                <button type="button" class="list-cycle px-2.5 py-1 rounded-full text-xs font-medium ${st ? '' : 'surface-2 text-muted'}" style="${badgeStyle}" data-id="${item.id}">${badgeText}</button>
               </div>
             </div>
             ${item.ex ? `<div class="text-xs text-muted leading-relaxed">例句：${escapeHtml(item.ex)}</div>` : ''}
             ${item.note ? `<div class="text-xs px-2.5 py-1.5 rounded-lg surface-2 text-muted whitespace-pre-line">💡 ${escapeHtml(item.note)}</div>` : ''}
+            <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-theme">
+              <button type="button" class="list-status-btn min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.98] transition flex items-center justify-center gap-1" style="${reviewStyle}" data-id="${item.id}" data-status="review" aria-pressed="${isReview}">${isReview ? '🔁 已標記未熟練' : '🔁 未熟練'}</button>
+              <button type="button" class="list-status-btn min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.98] transition flex items-center justify-center gap-1" style="${knownStyle}" data-id="${item.id}" data-status="known" aria-pressed="${isKnown}">${isKnown ? '✓ 已標記熟練' : '✓ 熟練'}</button>
+            </div>
           </div>
         `;
       }).join('');
@@ -2288,15 +2295,22 @@
         speakWord(speakBtn.dataset.word);
         return;
       }
-      const cycleBtn = e.target.closest('.list-cycle');
-      if (cycleBtn) {
-        const id = cycleBtn.dataset.id;
-        const cur = progress[id];
-        if (!cur) progress[id] = 'review';
-        else if (cur === 'review') progress[id] = 'known';
-        else delete progress[id];
+      const statusBtn = e.target.closest('.list-status-btn');
+      if (statusBtn) {
+        const id = statusBtn.dataset.id;
+        const nextStatus = statusBtn.dataset.status;
+        const targetItem = VOCAB.find(v => v.id === id);
+        const labelWord = targetItem ? targetItem.word : '';
+        if (progress[id] === nextStatus) {
+          delete progress[id];
+          showToast(nextStatus === 'known' ? `已取消熟練標記：${labelWord}` : `已取消未熟練標記：${labelWord}`);
+        } else {
+          progress[id] = nextStatus;
+          showToast(nextStatus === 'known' ? `已標記熟練 ✓：${labelWord}` : `已標記未熟練（待重刷）：${labelWord}`);
+        }
         saveProgress();
         renderHeaderStats();
+        renderCategoryPills();
         renderList();
         return;
       }
