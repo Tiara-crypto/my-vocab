@@ -106,7 +106,7 @@
     .star-active {
       color: #F59E0B !important;
     }
-    button, .cat-pill, .quiz-opt {
+    button, .cat-pill, .quiz-opt, .quiz-scope-pill {
       touch-action: manipulation;
     }
     @keyframes cardReveal {
@@ -276,6 +276,33 @@
             <button type="button" data-qmode="en2zh" class="quiz-mode-btn px-2.5 py-1 rounded-full font-medium transition">英→中</button>
             <button type="button" data-qmode="zh2en" class="quiz-mode-btn px-2.5 py-1 rounded-full font-medium transition">中→英</button>
             <button type="button" data-qmode="cloze" class="quiz-mode-btn px-2.5 py-1 rounded-full font-medium transition">🧩 克漏字</button>
+          </div>
+        </div>
+
+        <!-- Quiz / Cloze Category (專欄) Selector -->
+        <div id="quiz-scope-wrap" class="rounded-xl surface-2 px-3 py-2 space-y-2 text-xs">
+          <div class="flex items-start justify-between gap-2">
+            <button id="btn-quiz-scope-toggle" type="button" aria-expanded="false" class="min-w-0 flex-1 text-left hover:opacity-85 transition space-y-0.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span id="quiz-scope-label" class="font-semibold text-muted">📚 練習專欄：</span>
+                <span id="quiz-scope-count" class="text-[11px] text-muted"></span>
+              </div>
+              <div id="quiz-scope-summary" class="font-semibold leading-snug break-words" style="color: var(--text);">全部專欄</div>
+            </button>
+            <div class="flex items-center gap-1.5 shrink-0 pt-0.5">
+              <button id="btn-quiz-scope-reset" type="button" class="hidden px-2 py-1 rounded-full card-surface text-[11px] font-medium hover:opacity-85 transition">全部</button>
+              <button id="btn-quiz-scope-chevron" type="button" aria-expanded="false" class="px-2.5 py-1 rounded-full card-surface font-semibold hover:opacity-85 transition">選擇專欄 ▾</button>
+            </div>
+          </div>
+          <div id="quiz-scope-panel" class="hidden pt-2 border-t border-theme space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap text-[11px] text-muted">
+              <span id="quiz-scope-hint">點選想練習的專欄（可複選）</span>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-quiz-scope-phrases" type="button" class="hidden px-2 py-0.5 rounded-full card-surface font-medium hover:opacity-85 transition">⚡ 合併全部片語</button>
+                <button id="btn-quiz-scope-done" type="button" class="px-2.5 py-0.5 rounded-full accent-bg font-semibold hover:opacity-90 transition">✓ 完成</button>
+              </div>
+            </div>
+            <div id="quiz-scope-pills" class="flex flex-wrap gap-1.5 max-h-56 overflow-y-auto pb-0.5"></div>
           </div>
         </div>
 
@@ -450,7 +477,10 @@
       return '🆕 最新新增';
     }
 
+    let clozeCache = new Map();
+
     function applyCloudState() {
+      clozeCache.clear();
       const baseMap = new Map();
       const merged = BASE_VOCAB.map(v => {
         const clone = { ...v, tags: Array.isArray(v.tags) ? [...v.tags] : [] };
@@ -705,7 +735,8 @@
       quizStreak: 0,
       quizWrongIds: [],
       quizWrongOnly: false,
-      quizNextLocked: false
+      quizNextLocked: false,
+      quizScopeOpen: false
     };
 
     let gasPushTimer = null;
@@ -772,17 +803,28 @@
       return item.cat === cat || matchTag;
     }
 
+    function itemMatchesStatus(item) {
+      const st = progress[item.id] || 'unlearned';
+      if (state.status === 'known' && st !== 'known') return false;
+      if (state.status === 'review' && st !== 'review') return false;
+      if (state.status === 'unlearned' && st === 'known') return false;
+      if (state.status === 'starred' && !starred[item.id]) return false;
+      return true;
+    }
+
+    function resetQuizForFilterChange() {
+      state.quizWrongOnly = false;
+      state.quizIdx = state.quizHistory.length - 1;
+      state.quizCurrent = null;
+    }
+
     function getFilteredList() {
       const q = state.search.trim().toLowerCase();
       return VOCAB.filter(item => {
         if (state.cats.length > 0) {
           if (!state.cats.some(c => itemMatchesCat(item, c))) return false;
         }
-        const st = progress[item.id] || 'unlearned';
-        if (state.status === 'known' && st !== 'known') return false;
-        if (state.status === 'review' && st !== 'review') return false;
-        if (state.status === 'unlearned' && st === 'known') return false;
-        if (state.status === 'starred' && !starred[item.id]) return false;
+        if (!itemMatchesStatus(item)) return false;
         if (state.mode === 'list' && q) {
           const hay = (item.word + ' ' + item.zh + ' ' + item.note + ' ' + item.ex).toLowerCase();
           if (!hay.includes(q)) return false;
@@ -1067,6 +1109,15 @@
       return { maskedHtml, revealedHtml, matched };
     }
 
+    function getClozeCached(item) {
+      if (!item) return null;
+      const key = `${item.id}|${item.word}|${item.ex || ''}`;
+      if (clozeCache.has(key)) return clozeCache.get(key);
+      const res = buildCloze(item);
+      clozeCache.set(key, res);
+      return res;
+    }
+
     function normPos(pos) {
       const p = (pos || '').toLowerCase();
       if (p.includes('phr')) return 'phr';
@@ -1109,16 +1160,26 @@
       if (state.quizMode === 'cloze') {
         let clozePool = [];
         for (const item of filtered) {
-          const c = buildCloze(item);
+          const c = getClozeCached(item);
           if (c) clozePool.push({ item, cloze: c });
         }
-        if (clozePool.length === 0) {
+        if (clozePool.length === 0 && !state.quizWrongOnly && state.cats.length > 0 && state.status !== 'all') {
           for (const item of VOCAB) {
-            const c = buildCloze(item);
+            if (!state.cats.some(c => itemMatchesCat(item, c))) continue;
+            const c = getClozeCached(item);
             if (c) clozePool.push({ item, cloze: c });
           }
           if (clozePool.length > 0) {
-            fallbackMsg = '目前篩選分類暫無例句，已自動從全庫有例句的單字出題';
+            fallbackMsg = '目前狀態篩選下此專欄暫無克漏字，已改從所選專欄全部單字出題';
+          }
+        }
+        if (clozePool.length === 0) {
+          for (const item of VOCAB) {
+            const c = getClozeCached(item);
+            if (c) clozePool.push({ item, cloze: c });
+          }
+          if (clozePool.length > 0) {
+            fallbackMsg = '所選專欄暫無可用克漏字例句，已自動從全庫出題';
           }
         }
         if (clozePool.length === 0) {
@@ -1128,21 +1189,31 @@
           const pick = clozePool[Math.floor(Math.random() * clozePool.length)];
           const target = pick.item;
           const tPos = normPos(target.pos);
-          const samePosPool = VOCAB.filter(v => v.id !== target.id && normPos(v.pos) === tPos);
+          const catScopePool = (!state.quizWrongOnly && state.cats.length > 0)
+            ? VOCAB.filter(v => state.cats.some(c => itemMatchesCat(v, c)))
+            : VOCAB;
           const distractors = [];
           const used = new Set([target.id, target.word.toLowerCase()]);
-          let guard = 0;
-          while (distractors.length < 3 && guard < 250) {
-            guard++;
-            const src = (guard < 150 && samePosPool.length >= 6) ? samePosPool : VOCAB;
-            const cand = src[Math.floor(Math.random() * src.length)];
-            const k = cand.word.toLowerCase();
-            if (!used.has(cand.id) && !used.has(k)) {
-              used.add(cand.id);
-              used.add(k);
-              distractors.push(cand);
+          const fillDistractors = (pool) => {
+            if (distractors.length >= 3 || !pool.length) return;
+            const cands = pool.filter(v => !used.has(v.id) && !used.has(v.word.toLowerCase()));
+            for (let i = cands.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [cands[i], cands[j]] = [cands[j], cands[i]];
             }
-          }
+            for (const cand of cands) {
+              if (distractors.length >= 3) break;
+              const k = cand.word.toLowerCase();
+              if (!used.has(cand.id) && !used.has(k)) {
+                used.add(cand.id);
+                used.add(k);
+                distractors.push(cand);
+              }
+            }
+          };
+          fillDistractors(catScopePool.filter(v => normPos(v.pos) === tPos));
+          fillDistractors(VOCAB.filter(v => normPos(v.pos) === tPos));
+          fillDistractors(VOCAB);
           const options = [target, ...distractors].sort(() => Math.random() - 0.5);
           const qObj = { target, options, cloze: pick.cloze, poolSize: clozePool.length, mode: 'cloze', chosenId: null, isRight: null, fallbackMsg };
           state.quizHistory.push(qObj);
@@ -1207,8 +1278,91 @@
       });
     }
 
+    function renderQuizScope() {
+      const isCloze = state.quizMode === 'cloze';
+      const counts = { '全部': 0, [POLY_CAT]: 0 };
+      let selectedCount = 0;
+
+      for (const item of VOCAB) {
+        if (!itemMatchesStatus(item)) continue;
+        if (isCloze && !getClozeCached(item)) continue;
+
+        counts['全部']++;
+        if (isPolysemyItem(item)) counts[POLY_CAT]++;
+
+        const counted = new Set([item.cat]);
+        counts[item.cat] = (counts[item.cat] || 0) + 1;
+        if (Array.isArray(item.tags)) {
+          for (const t of item.tags) {
+            const label = t === '12/5小考' ? '🎯 12/5 小考專區' : t;
+            if (!counted.has(label)) {
+              counted.add(label);
+              counts[label] = (counts[label] || 0) + 1;
+            }
+          }
+        }
+
+        if (state.cats.length === 0 || state.cats.some(c => itemMatchesCat(item, c))) {
+          selectedCount++;
+        }
+      }
+
+      const labelEl = document.getElementById('quiz-scope-label');
+      const summaryEl = document.getElementById('quiz-scope-summary');
+      const countEl = document.getElementById('quiz-scope-count');
+      const resetBtn = document.getElementById('btn-quiz-scope-reset');
+      const toggleBtn = document.getElementById('btn-quiz-scope-toggle');
+      const chevronBtn = document.getElementById('btn-quiz-scope-chevron');
+      const panelEl = document.getElementById('quiz-scope-panel');
+      const hintEl = document.getElementById('quiz-scope-hint');
+      const phrasesBtn = document.getElementById('btn-quiz-scope-phrases');
+      const pillsEl = document.getElementById('quiz-scope-pills');
+
+      if (!pillsEl) return;
+
+      labelEl.textContent = isCloze ? '🧩 克漏字專欄：' : '📚 測驗專欄：';
+      if (state.cats.length === 0) {
+        summaryEl.textContent = '全部專欄';
+      } else if (state.cats.length === 1) {
+        summaryEl.textContent = state.cats[0];
+      } else {
+        summaryEl.textContent = `${state.cats[0]} 等 ${state.cats.length} 個專欄`;
+      }
+      countEl.textContent = `(${selectedCount} 題)`;
+
+      resetBtn.classList.toggle('hidden', state.cats.length === 0);
+      chevronBtn.textContent = state.quizScopeOpen ? '收合 ▴' : '選擇專欄 ▾';
+      toggleBtn.setAttribute('aria-expanded', String(state.quizScopeOpen));
+      chevronBtn.setAttribute('aria-expanded', String(state.quizScopeOpen));
+      panelEl.classList.toggle('hidden', !state.quizScopeOpen);
+
+      const baseHint = isCloze
+        ? '點選想練習的克漏字專欄（可複選，括號為可用題數）'
+        : '點選想練習的專欄（可複選，括號為題數）';
+      hintEl.textContent = state.status !== 'all' ? `${baseHint} · 已套用上方狀態篩選` : baseHint;
+
+      const hasBothPhrases = CATEGORIES.includes('⭐ 常考高頻片語') && CATEGORIES.includes('片語與慣用語');
+      phrasesBtn.classList.toggle('hidden', !hasBothPhrases);
+
+      const allCats = ['全部', ...CATEGORIES];
+      pillsEl.innerHTML = allCats.map(c => {
+        const active = c === '全部' ? state.cats.length === 0 : state.cats.includes(c);
+        const prefix = (c !== '全部' && active) ? '✓ ' : '';
+        const label = c === '全部' ? '全部專欄' : c;
+        const cnt = counts[c] || 0;
+        const isDisabled = c !== '全部' && cnt === 0 && !active;
+        const cls = active
+          ? 'accent-bg shadow-sm'
+          : isDisabled
+            ? 'card-surface opacity-45 cursor-not-allowed'
+            : 'card-surface hover:opacity-85';
+        return `<button type="button" data-cat="${escapeHtml(c)}" aria-pressed="${active ? 'true' : 'false'}" ${isDisabled ? 'disabled' : ''} class="quiz-scope-pill px-2.5 py-1 rounded-full text-xs font-medium transition ${cls}">${prefix}${escapeHtml(label)} <span class="opacity-75">(${cnt})</span></button>`;
+      }).join('');
+    }
+
     function renderQuiz() {
       renderQuizModeButtons();
+      renderQuizScope();
       if (!state.quizCurrent) {
         nextQuizQuestion();
         return;
@@ -1404,6 +1558,7 @@
     });
     document.getElementById('tab-quiz').addEventListener('click', () => {
       state.mode = 'quiz';
+      state.quizIdx = state.quizHistory.length - 1;
       state.quizCurrent = null;
       renderAll();
     });
@@ -1421,7 +1576,7 @@
       }
       state.listLimit = 60;
       rebuildDeck();
-      state.quizCurrent = null;
+      resetQuizForFilterChange();
       renderAll();
     });
 
@@ -1431,7 +1586,7 @@
         state.cats = ['⭐ 常考高頻片語', '片語與慣用語'].filter(c => CATEGORIES.includes(c));
         state.listLimit = 60;
         rebuildDeck();
-        state.quizCurrent = null;
+        resetQuizForFilterChange();
         renderAll();
         return;
       }
@@ -1440,7 +1595,7 @@
         state.cats = [];
         state.listLimit = 60;
         rebuildDeck();
-        state.quizCurrent = null;
+        resetQuizForFilterChange();
         renderAll();
         return;
       }
@@ -1450,7 +1605,7 @@
       state.cats = state.cats.filter(x => x !== c);
       state.listLimit = 60;
       rebuildDeck();
-      state.quizCurrent = null;
+      resetQuizForFilterChange();
       renderAll();
     });
 
@@ -1459,7 +1614,7 @@
         state.status = btn.dataset.status;
         state.listLimit = 60;
         rebuildDeck();
-        state.quizCurrent = null;
+        resetQuizForFilterChange();
         renderAll();
       });
     });
@@ -1575,6 +1730,7 @@
       state.cats = [];
       state.status = 'all';
       rebuildDeck();
+      resetQuizForFilterChange();
       renderAll();
     });
 
@@ -1731,6 +1887,52 @@
 
     document.getElementById('btn-quiz-hint').addEventListener('click', () => {
       document.getElementById('quiz-hint-text').classList.toggle('hidden');
+    });
+
+    function toggleQuizScopePanel() {
+      state.quizScopeOpen = !state.quizScopeOpen;
+      renderQuizScope();
+    }
+
+    document.getElementById('btn-quiz-scope-toggle').addEventListener('click', toggleQuizScopePanel);
+    document.getElementById('btn-quiz-scope-chevron').addEventListener('click', toggleQuizScopePanel);
+
+    document.getElementById('btn-quiz-scope-done').addEventListener('click', () => {
+      state.quizScopeOpen = false;
+      renderQuizScope();
+    });
+
+    document.getElementById('btn-quiz-scope-reset').addEventListener('click', () => {
+      state.cats = [];
+      state.listLimit = 60;
+      rebuildDeck();
+      resetQuizForFilterChange();
+      renderAll();
+    });
+
+    document.getElementById('btn-quiz-scope-phrases').addEventListener('click', () => {
+      state.cats = ['⭐ 常考高頻片語', '片語與慣用語'].filter(c => CATEGORIES.includes(c));
+      state.listLimit = 60;
+      rebuildDeck();
+      resetQuizForFilterChange();
+      renderAll();
+    });
+
+    document.getElementById('quiz-scope-pills').addEventListener('click', (e) => {
+      const btn = e.target.closest('.quiz-scope-pill');
+      if (!btn || btn.disabled) return;
+      const c = btn.dataset.cat;
+      if (c === '全部') {
+        state.cats = [];
+      } else {
+        const idx = state.cats.indexOf(c);
+        if (idx >= 0) state.cats.splice(idx, 1);
+        else state.cats.push(c);
+      }
+      state.listLimit = 60;
+      rebuildDeck();
+      resetQuizForFilterChange();
+      renderAll();
     });
 
     // Progress Save & Restore Helpers (V2 with backward compatibility for V1)

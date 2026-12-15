@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-vocab-shell-v6';
+const CACHE_NAME = 'my-vocab-shell-v7';
 const SHELL_URLS = ['./', './index.html'];
 
 self.addEventListener('install', (event) => {
