@@ -1,5 +1,5 @@
-const CACHE_NAME = 'my-vocab-shell-v11';
-const SHELL_URLS = ['./', './index.html', './examples-patch.js'];
+const CACHE_NAME = 'my-vocab-shell-v12';
+const SHELL_URLS = ['./', './index.html', './examples-patch.js', './nv-polysemy-pack.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -36,9 +36,11 @@ self.addEventListener('fetch', (event) => {
 
   const isHtmlShell = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
   const isPatchJs = url.pathname.endsWith('/examples-patch.js');
-  if (!isHtmlShell && !isPatchJs) return;
+  const isNvPackJs = url.pathname.endsWith('/nv-polysemy-pack.js');
+  if (!isHtmlShell && !isPatchJs && !isNvPackJs) return;
 
-  const cacheKey = new URL(isHtmlShell ? './index.html' : './examples-patch.js', self.registration.scope).href;
+  const shellRelPath = isHtmlShell ? './index.html' : isPatchJs ? './examples-patch.js' : './nv-polysemy-pack.js';
+  const cacheKey = new URL(shellRelPath, self.registration.scope).href;
 
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {

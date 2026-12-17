@@ -9,6 +9,7 @@ const path = require('path');
 const REPO_DIR = path.resolve(__dirname, '..');
 const INDEX_PATH = path.join(REPO_DIR, 'index.html');
 const PATCH_PATH = path.join(REPO_DIR, 'examples-patch.js');
+const NV_PACK_PATH = path.join(REPO_DIR, 'nv-polysemy-pack.js');
 
 function loadRuntime() {
   const html = fs.readFileSync(INDEX_PATH, 'utf8');
@@ -24,10 +25,11 @@ function loadRuntime() {
   const SHEET_ID = sheetMatch ? sheetMatch[1] : '';
 
   const parseCsvMatch = mainScript.match(/function parseCSV\([\s\S]*?\n    \}\n/);
+  const catMergeMatch = mainScript.match(/const CAT_MERGE_MAP[\s\S]*?function normalizeCategory\([\s\S]*?\n    \}\n/);
   const autoGuessMatch = mainScript.match(/function autoGuessCat\([\s\S]*?\n    \}\n/);
   const clozeStart = mainScript.indexOf('function escapeRegex(');
   const clozeEnd = mainScript.indexOf('function applyCloudState(');
-  if (!parseCsvMatch || !autoGuessMatch || clozeStart === -1 || clozeEnd === -1) {
+  if (!parseCsvMatch || !catMergeMatch || !autoGuessMatch || clozeStart === -1 || clozeEnd === -1) {
     throw new Error('Could not extract helper functions from index.html');
   }
   const clozeCode = mainScript.slice(clozeStart, clozeEnd);
@@ -40,7 +42,7 @@ function loadRuntime() {
 
   const fn = new Function(
     'escapeHtml',
-    `${parseCsvMatch[0]}\n${autoGuessMatch[0]}\n${clozeCode}\nreturn { parseCSV, autoGuessCat, buildCloze, getClozeCached, clozeCache };`
+    `${parseCsvMatch[0]}\n${catMergeMatch[0]}\n${autoGuessMatch[0]}\n${clozeCode}\nreturn { parseCSV, normalizeCategory, autoGuessCat, buildCloze, getClozeCached, clozeCache };`
   );
   const helpers = fn(escapeHtml);
 
@@ -54,17 +56,52 @@ function loadRuntime() {
     }
   }
 
-  return { BASE_VOCAB, SHEET_ID, EX_PATCH, ...helpers };
+  let NV_POLYSEMY_PACK = [];
+  if (fs.existsSync(NV_PACK_PATH)) {
+    const sandboxWin = {};
+    const nvCode = fs.readFileSync(NV_PACK_PATH, 'utf8');
+    new Function('window', nvCode)(sandboxWin);
+    if (Array.isArray(sandboxWin.NV_POLYSEMY_PACK)) {
+      NV_POLYSEMY_PACK = sandboxWin.NV_POLYSEMY_PACK;
+    }
+  }
+
+  return { BASE_VOCAB, SHEET_ID, EX_PATCH, NV_POLYSEMY_PACK, ...helpers };
 }
 
-function mergeRows(BASE_VOCAB, coreTabRows, dynTabsRows, EX_PATCH, helpers) {
-  const { autoGuessCat, buildCloze } = helpers;
+function normalizeVocabItem(v, normalizeCategory) {
+  const origCat = v.cat;
+  const rawTags = Array.isArray(v.tags) ? [...v.tags] : [];
+  let cat = normalizeCategory(origCat);
+  const normTags = [];
+  for (const t of rawTags) {
+    const nt = normalizeCategory(t);
+    if (nt && !normTags.includes(nt)) normTags.push(nt);
+  }
+  if (origCat === '🆕 最新新增' && (normTags.includes('🎯 歷次小考專區') || rawTags.some(t => /12\/12|12\/5/.test(String(t))))) {
+    cat = '🎯 歷次小考專區';
+  }
+  return { ...v, cat, tags: normTags };
+}
+
+function mergeRows(BASE_VOCAB, NV_POLYSEMY_PACK, coreTabRows, dynTabsRows, EX_PATCH, helpers) {
+  const { autoGuessCat, normalizeCategory, buildCloze } = helpers;
   const map = new Map();
   const merged = BASE_VOCAB.map(v => {
-    const c = { ...v, tags: Array.isArray(v.tags) ? [...v.tags] : [] };
+    const c = normalizeVocabItem(v, normalizeCategory);
     map.set(c.word.trim().toLowerCase(), c);
     return c;
   });
+
+  if (Array.isArray(NV_POLYSEMY_PACK)) {
+    for (const nv of NV_POLYSEMY_PACK) {
+      const key = (nv.word || '').trim().toLowerCase();
+      if (!key || map.has(key)) continue;
+      const c = normalizeVocabItem(nv, normalizeCategory);
+      map.set(key, c);
+      merged.push(c);
+    }
+  }
 
   const extras = [];
   const tagMap = {};
@@ -88,13 +125,14 @@ function mergeRows(BASE_VOCAB, coreTabRows, dynTabsRows, EX_PATCH, helpers) {
   }
 
   for (const dt of dynTabsRows) {
+    const normLabel = normalizeCategory(dt.label);
     for (let i = 1; i < dt.rows.length; i++) {
       const r = dt.rows[i];
       const w = (r[0] || '').trim();
       if (!w) continue;
       const key = w.toLowerCase();
       if (!tagMap[key]) tagMap[key] = [];
-      if (!tagMap[key].includes(dt.label)) tagMap[key].push(dt.label);
+      if (!tagMap[key].includes(normLabel)) tagMap[key].push(normLabel);
       extras.push({
         id: `cd_${key.replace(/[^a-z0-9]+/g, '_')}`,
         word: w,
@@ -103,8 +141,8 @@ function mergeRows(BASE_VOCAB, coreTabRows, dynTabsRows, EX_PATCH, helpers) {
         ex: (r[3] || '').trim(),
         note: (r[4] || '').trim(),
         pages: (r[5] || dt.name).trim(),
-        cat: dt.label,
-        tags: [dt.label]
+        cat: normLabel,
+        tags: [normLabel]
       });
     }
   }
@@ -127,7 +165,7 @@ function mergeRows(BASE_VOCAB, coreTabRows, dynTabsRows, EX_PATCH, helpers) {
         if (exPoly || !curPoly || ex.note.length >= (existing.note || '').length) existing.note = ex.note;
       }
     } else {
-      const clone = { ...ex, tags: Array.isArray(ex.tags) ? [...ex.tags] : [] };
+      const clone = normalizeVocabItem(ex, normalizeCategory);
       map.set(key, clone);
       merged.push(clone);
     }
@@ -137,7 +175,8 @@ function mergeRows(BASE_VOCAB, coreTabRows, dynTabsRows, EX_PATCH, helpers) {
     const target = map.get(wordKey);
     if (target && Array.isArray(tagList)) {
       for (const t of tagList) {
-        if (!target.tags.includes(t)) target.tags.push(t);
+        const nt = normalizeCategory(t);
+        if (nt && !target.tags.includes(nt)) target.tags.push(nt);
       }
     }
   }
@@ -249,9 +288,9 @@ async function main() {
   let items;
   if (csvDir) {
     const coreDefs = [
-      { name: '單字清單', defaultCat: '🆕 最新新增', prefix: 'cw_', file: 'sheet_單字清單.csv' },
-      { name: '片語清單', defaultCat: '片語與慣用語', prefix: 'cp_', file: 'sheet_片語清單.csv' },
-      { name: '常考片語補充', defaultCat: '⭐ 常考高頻片語', prefix: 'ce_', file: 'sheet_常考片語補充.csv' },
+      { name: '單字清單', defaultCat: '📘 高頻核心單字', prefix: 'cw_', file: 'sheet_單字清單.csv' },
+      { name: '片語清單', defaultCat: '⭐ 片語與慣用語', prefix: 'cp_', file: 'sheet_片語清單.csv' },
+      { name: '常考片語補充', defaultCat: '⭐ 片語與慣用語', prefix: 'ce_', file: 'sheet_常考片語補充.csv' },
     ];
     const coreTabRows = coreDefs.map(d => ({
       ...d,
@@ -267,12 +306,12 @@ async function main() {
       if (!dynFile) throw new Error(`Missing CSV in ${csvDir} for dynamic tab "${tabName}"`);
       dynTabsRows.push({ name: tabName, label, rows: rt.parseCSV(fs.readFileSync(dynFile, 'utf8')) });
     }
-    items = mergeRows(rt.BASE_VOCAB, coreTabRows, dynTabsRows, rt.EX_PATCH, rt);
+    items = mergeRows(rt.BASE_VOCAB, rt.NV_POLYSEMY_PACK, coreTabRows, dynTabsRows, rt.EX_PATCH, rt);
   } else if (fetchSheet) {
     const coreDefs = [
-      { name: '單字清單', defaultCat: '🆕 最新新增', prefix: 'cw_' },
-      { name: '片語清單', defaultCat: '片語與慣用語', prefix: 'cp_' },
-      { name: '常考片語補充', defaultCat: '⭐ 常考高頻片語', prefix: 'ce_' },
+      { name: '單字清單', defaultCat: '📘 高頻核心單字', prefix: 'cw_' },
+      { name: '片語清單', defaultCat: '⭐ 片語與慣用語', prefix: 'cp_' },
+      { name: '常考片語補充', defaultCat: '⭐ 片語與慣用語', prefix: 'ce_' },
     ];
     const coreTabRows = [];
     for (const d of coreDefs) {
@@ -286,16 +325,9 @@ async function main() {
       if (!tabName) continue;
       dynTabsRows.push({ name: tabName, label, rows: await fetchSheetCSV(rt.SHEET_ID, tabName, rt.parseCSV) });
     }
-    items = mergeRows(rt.BASE_VOCAB, coreTabRows, dynTabsRows, rt.EX_PATCH, rt);
+    items = mergeRows(rt.BASE_VOCAB, rt.NV_POLYSEMY_PACK, coreTabRows, dynTabsRows, rt.EX_PATCH, rt);
   } else {
-    items = rt.BASE_VOCAB.map(v => {
-      const clone = { ...v };
-      if (!rt.buildCloze(clone)) {
-        const patched = rt.EX_PATCH[clone.word.trim().toLowerCase()];
-        if (patched && rt.buildCloze({ ...clone, ex: patched })) clone.ex = patched;
-      }
-      return clone;
-    });
+    items = mergeRows(rt.BASE_VOCAB, rt.NV_POLYSEMY_PACK, [], [], rt.EX_PATCH, rt);
   }
 
   const stats = {};

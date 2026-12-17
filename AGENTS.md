@@ -14,4 +14,4 @@
    - Never rewrite `index.html` wholesale; keep the single-line `const BASE_VOCAB = [...]` intact and make targeted edits only.
    - Store static example-sentence backfills (for Google Sheet words or `BASE_VOCAB` overrides without touching `BASE_VOCAB`) in `examples-patch.js` (`window.EX_PATCH`, lowercase trimmed word keys).
 4. **Service Worker cache busting:**
-   - Whenever modifying `index.html` or `examples-patch.js`, bump `CACHE_NAME` in `sw.js`.
+   - Whenever modifying `index.html`, `examples-patch.js`, or `nv-polysemy-pack.js`, bump `CACHE_NAME` in `sw.js`.
