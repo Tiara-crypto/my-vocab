@@ -106,7 +106,7 @@
     .star-active {
       color: #F59E0B !important;
     }
-    button, .cat-pill, .quiz-opt, .quiz-scope-pill {
+    button, .cat-pill, .quiz-opt, .quiz-scope-pill, .card-mode-btn, .list-status-btn {
       touch-action: manipulation;
     }
     @keyframes cardReveal {
@@ -150,35 +150,62 @@
   </header>
 
   <main class="max-w-2xl mx-auto px-4 pt-3 space-y-3">
-    <!-- Category Horizontal Pills -->
-    <section aria-label="分類篩選" class="space-y-1.5">
+    <!-- Category Horizontal Pills (Hidden in Quiz mode since Quiz has its own 專欄 selector) -->
+    <section id="cat-filter-section" aria-label="分類篩選" class="space-y-1.5">
       <div id="cat-pills" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
       <div id="selected-cats-bar" class="flex items-center gap-1.5 flex-wrap text-[11px] text-muted"></div>
     </section>
 
     <!-- Status Filter + Quick Controls -->
-    <section class="flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <button type="button" data-status="all" class="status-btn px-2.5 py-1 rounded-full font-medium transition">全部</button>
-        <button type="button" data-status="unlearned" class="status-btn px-2.5 py-1 rounded-full font-medium transition">未熟記</button>
-        <button type="button" data-status="review" class="status-btn px-2.5 py-1 rounded-full font-medium transition">不熟重刷</button>
-        <button type="button" data-status="starred" class="status-btn px-2.5 py-1 rounded-full font-medium transition">⭐ 重點星號</button>
-        <button type="button" data-status="known" class="status-btn px-2.5 py-1 rounded-full font-medium transition">已熟記</button>
+    <section class="flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 flex-1">
+        <button type="button" data-status="all" class="status-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition">全部</button>
+        <button type="button" data-status="due" class="status-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition">📅 待複習</button>
+        <button type="button" data-status="hard" class="status-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition">💀 常錯</button>
+        <button type="button" data-status="review" class="status-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition">🔁 未熟練</button>
+        <button type="button" data-status="unlearned" class="status-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition">未學</button>
+        <button type="button" data-status="starred" class="status-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition">⭐ 星號</button>
+        <button type="button" data-status="known" class="status-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition">✓ 熟練</button>
       </div>
-      <div id="deck-counter" class="text-muted font-medium"></div>
+      <div id="deck-counter" class="shrink-0 text-[11px] text-muted font-medium"></div>
     </section>
 
     <!-- VIEW 1: FLASHCARDS -->
-    <section id="view-cards" class="space-y-3">
+    <section id="view-cards" class="space-y-2.5">
+      <!-- Card Toolbar: Front Mode + 10-Card Sprint + Auto Speak -->
+      <div class="flex items-center justify-between gap-1.5 flex-wrap text-xs">
+        <div class="flex items-center gap-0.5 p-0.5 rounded-full surface-2">
+          <button type="button" data-cmode="en2zh" class="card-mode-btn px-2.5 py-1 rounded-full font-medium transition">英→中</button>
+          <button type="button" data-cmode="zh2en" class="card-mode-btn px-2.5 py-1 rounded-full font-medium transition">中→英</button>
+          <button type="button" data-cmode="cloze" class="card-mode-btn px-2.5 py-1 rounded-full font-medium transition">🧩 填空</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-card-sprint" type="button" aria-pressed="false" class="px-2.5 py-1 rounded-full card-surface font-medium hover:opacity-85 transition">🎯 10張專攻</button>
+          <button id="btn-card-autospeak" type="button" aria-pressed="false" aria-label="切換自動朗讀" class="px-2.5 py-1 rounded-full card-surface font-medium hover:opacity-85 transition">🔇 自動唸</button>
+        </div>
+      </div>
+
+      <!-- 10-Card Sprint Progress Banner -->
+      <div id="card-sprint-bar" class="hidden flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl accent-soft font-medium">
+        <span id="card-sprint-text">🎯 本輪專攻：已過關 0 / 10</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-sprint-new" type="button" class="px-2 py-0.5 rounded-full card-surface text-[11px] font-medium hover:opacity-85" style="color: var(--text);">🔀 換一組</button>
+          <button id="btn-sprint-exit" type="button" aria-label="退出 10 張專攻" class="px-2 py-0.5 rounded-full card-surface text-[11px] font-semibold hover:opacity-85" style="color: var(--text);">✕</button>
+        </div>
+      </div>
+
       <!-- Progress Bar -->
       <div class="w-full h-1.5 rounded-full surface-2 overflow-hidden">
         <div id="card-progress-bar" class="h-full accent-bg transition-all duration-300" style="width: 0%;"></div>
       </div>
 
       <!-- Card Container -->
-      <div id="flashcard-area" class="flashcard-box card-surface rounded-2xl p-6 shadow-sm flex flex-col justify-between cursor-pointer select-none">
+      <div id="flashcard-area" class="flashcard-box card-surface rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col justify-between cursor-pointer select-none">
         <div class="flex items-center justify-between gap-2">
-          <span id="card-cat-badge" class="text-xs font-medium px-2.5 py-1 rounded-full accent-soft truncate"></span>
+          <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+            <span id="card-cat-badge" class="text-xs font-medium px-2.5 py-1 rounded-full accent-soft truncate"></span>
+            <span id="card-status-chip" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0"></span>
+          </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <span id="card-page-badge" class="text-xs text-muted"></span>
             <button id="btn-star" type="button" class="w-9 h-9 rounded-full surface-2 flex items-center justify-center text-base hover:opacity-80 transition" title="標記考前重點星號" aria-label="標記重點星號">☆</button>
@@ -188,14 +215,18 @@
         </div>
 
         <!-- Front -->
-        <div class="my-6 text-center space-y-2">
-          <div id="card-word" class="text-3xl sm:text-4xl font-bold tracking-tight break-words"></div>
+        <div class="my-5 text-center space-y-2">
+          <div id="card-front-main" class="text-3xl sm:text-4xl font-bold tracking-tight break-words"></div>
           <div id="card-pos" class="text-sm font-medium text-muted"></div>
+          <div id="card-front-hint-wrap" class="hidden pt-1">
+            <button id="btn-card-hint" type="button" class="px-3 py-1 rounded-full surface-2 text-xs text-muted hover:opacity-85 transition">💡 看中文提示</button>
+            <div id="card-front-hint-text" class="hidden mt-1.5 text-xs px-3 py-1.5 rounded-lg accent-soft"></div>
+          </div>
         </div>
 
         <!-- Back (Hidden until flipped) -->
         <div id="card-back" class="hidden border-t border-theme pt-4 space-y-3">
-          <div id="card-zh" class="text-lg sm:text-xl font-semibold text-center leading-snug whitespace-pre-line"></div>
+          <div id="card-back-primary" class="text-lg sm:text-xl font-semibold text-center leading-snug whitespace-pre-line"></div>
           <div id="card-ex-wrap" class="hidden text-sm text-center px-3 py-2.5 rounded-xl surface-2 leading-relaxed space-y-1.5">
             <div>
               <span class="text-xs font-semibold text-muted mr-1">例句／搭配</span>
@@ -209,11 +240,28 @@
             <span class="font-semibold mr-1">💡 字根／考點：</span>
             <span id="card-note"></span>
           </div>
+          <div id="card-memo-wrap" class="text-xs px-3 py-2 rounded-xl surface-2 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span id="card-memo-text" class="min-w-0 break-words text-muted"></span>
+              <button id="btn-card-memo-edit" type="button" class="shrink-0 px-2 py-0.5 rounded-md card-surface font-semibold hover:opacity-85 transition">✏️ 小抄</button>
+            </div>
+            <div id="card-memo-editor" class="hidden flex items-center gap-1.5">
+              <input id="card-memo-input" type="text" maxlength="120" placeholder="輸入聯想、諧音或易混備忘..." class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg card-surface text-xs outline-none" />
+              <button id="btn-card-memo-save" type="button" class="px-2.5 py-1.5 rounded-lg accent-bg text-xs font-semibold shrink-0">儲存</button>
+            </div>
+          </div>
+          <div id="card-family-wrap" class="hidden text-xs px-3 py-2 rounded-xl surface-2 space-y-1.5">
+            <button id="btn-card-family-toggle" type="button" aria-expanded="false" class="w-full flex items-center justify-between gap-2 font-semibold hover:opacity-85 transition">
+              <span id="card-family-title">👀 同家族比一比</span>
+              <span id="card-family-chev">展開 ▾</span>
+            </button>
+            <div id="card-family-list" class="hidden space-y-1.5 pt-1.5 border-t border-theme"></div>
+          </div>
         </div>
 
         <!-- Flip Hint -->
         <div id="card-hint" class="text-center text-xs text-muted pt-2">
-          點一下卡片翻面看解釋與考點（或按空白鍵）
+          點一下卡片翻面看答案（或按空白鍵）
         </div>
       </div>
 
@@ -224,14 +272,31 @@
         <button id="btn-reset-filter-cards" type="button" class="px-4 py-2 rounded-xl accent-bg text-sm font-medium">顯示全部單字</button>
       </div>
 
+      <!-- 10-Card Sprint Completion Card -->
+      <div id="card-sprint-done" class="hidden card-surface rounded-2xl p-6 text-center space-y-3.5 animate-reveal">
+        <div class="text-3xl">🎉</div>
+        <div class="space-y-1">
+          <div class="text-base font-bold">本組 10 張全部過關！</div>
+          <p class="text-xs text-muted">趁記憶最鮮明的時候，馬上用克漏字考一遍最有效。</p>
+        </div>
+        <div id="card-sprint-summary" class="flex flex-wrap justify-center gap-1.5 pt-1"></div>
+        <div class="space-y-2 pt-1">
+          <button id="btn-sprint-to-quiz" type="button" class="w-full min-h-[46px] px-4 py-3 rounded-xl accent-bg text-sm font-semibold active:scale-[0.98] transition">🧩 立刻用這 10 題考克漏字</button>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-sprint-next-batch" type="button" class="min-h-[42px] px-3 py-2 rounded-xl card-surface text-xs font-semibold hover:opacity-85 transition">👉 繼續下一組 10 張</button>
+            <button id="btn-sprint-done-exit" type="button" class="min-h-[42px] px-3 py-2 rounded-xl surface-2 text-xs font-medium text-muted hover:opacity-85 transition">回到一般字卡</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Action Buttons -->
       <div id="card-controls" class="space-y-2.5">
         <div class="grid grid-cols-2 gap-2.5">
           <button id="btn-mark-review" type="button" class="min-h-[48px] py-3.5 rounded-xl font-semibold text-sm active:scale-[0.98] transition flex items-center justify-center gap-1.5" style="background-color: var(--warn-bg); color: var(--warn);">
-            🔁 不熟，待重刷
+            🔁 未熟練（3張後再考）
           </button>
           <button id="btn-mark-known" type="button" class="min-h-[48px] py-3.5 rounded-xl font-semibold text-sm active:scale-[0.98] transition flex items-center justify-center gap-1.5" style="background-color: var(--good-bg); color: var(--good);">
-            ✓ 已熟記
+            ✓ 熟練
           </button>
         </div>
 
@@ -251,11 +316,12 @@
           🙈 遮住中文
         </button>
       </div>
-      <div class="flex items-center gap-1.5 text-xs">
-        <span class="text-muted">排序：</span>
-        <button type="button" data-sort="default" class="list-sort-btn px-2.5 py-1 rounded-full font-medium transition">預設順序</button>
-        <button type="button" data-sort="review" class="list-sort-btn px-2.5 py-1 rounded-full font-medium transition">🔁 待重刷優先</button>
-        <button type="button" data-sort="az" class="list-sort-btn px-2.5 py-1 rounded-full font-medium transition">A–Z</button>
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs pb-0.5">
+        <span class="text-muted shrink-0">排序：</span>
+        <button type="button" data-sort="default" class="list-sort-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition">預設順序</button>
+        <button type="button" data-sort="hard" class="list-sort-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition">💀 最常錯優先</button>
+        <button type="button" data-sort="review" class="list-sort-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition">🔁 未熟練優先</button>
+        <button type="button" data-sort="az" class="list-sort-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition">A–Z</button>
       </div>
       <div id="list-container" class="space-y-2"></div>
       <div id="list-load-more-wrap" class="hidden text-center pt-2">
@@ -265,7 +331,7 @@
 
     <!-- VIEW 3: QUIZ -->
     <section id="view-quiz" class="hidden space-y-3">
-      <div class="card-surface rounded-2xl p-5 space-y-4">
+      <div class="card-surface rounded-2xl p-4 sm:p-5 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
           <div class="flex items-center gap-2 flex-wrap">
             <button id="btn-quiz-prev-top" type="button" class="hidden px-2.5 py-1 rounded-full surface-2 font-semibold hover:opacity-85 active:scale-[0.98] transition" style="color: var(--text);">← 上一題</button>
@@ -306,47 +372,94 @@
           </div>
         </div>
 
+        <!-- Quiz Training Controls -->
+        <div class="flex items-center justify-between gap-2 flex-wrap text-xs">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btn-quiz-hard-distractors" type="button" aria-pressed="true" class="px-2.5 py-1 rounded-full font-medium transition">🎯 易混干擾</button>
+            <span id="quiz-retry-badge" class="hidden px-2.5 py-1 rounded-full font-semibold" style="background-color: var(--warn-bg); color: var(--warn);"></span>
+          </div>
+          <span id="quiz-srs-pill" class="hidden text-[11px] text-muted"></span>
+        </div>
+
+        <!-- Quiz 10-Word Sprint Banner -->
+        <div id="quiz-sprint-bar" class="hidden flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl accent-soft font-medium">
+          <span id="quiz-sprint-text">🎯 10 題專攻驗收：已過關 0 / 10</span>
+          <button id="btn-quiz-sprint-exit" type="button" class="px-2.5 py-0.5 rounded-full card-surface text-[11px] font-semibold hover:opacity-85" style="color: var(--text);">✕ 結束驗收</button>
+        </div>
+
         <div id="quiz-wrong-bar" class="hidden flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl surface-2">
           <span id="quiz-wrong-count" class="font-medium"></span>
           <button id="btn-quiz-wrong-only" type="button" class="px-3 py-1 rounded-full font-semibold transition"></button>
         </div>
 
-        <div id="quiz-fallback-notice" class="hidden text-[11px] text-center px-3 py-1.5 rounded-lg surface-2 text-muted"></div>
-
-        <div class="py-3 text-center space-y-2">
-          <div id="quiz-cat" class="text-xs font-medium text-muted"></div>
-          <div id="quiz-prompt" class="text-2xl sm:text-3xl font-bold break-words leading-relaxed"></div>
-          <div id="quiz-pos" class="text-xs text-muted"></div>
-          <div id="quiz-hint-wrap" class="hidden pt-1">
-            <button id="btn-quiz-hint" type="button" class="px-3 py-1 rounded-full surface-2 text-xs text-muted hover:opacity-85 transition">💡 看中文提示</button>
-            <div id="quiz-hint-text" class="hidden mt-1.5 text-xs px-3 py-1.5 rounded-lg accent-soft"></div>
+        <!-- Quiz Sprint Completion Card -->
+        <div id="quiz-sprint-done" class="hidden rounded-2xl p-5 text-center space-y-3 surface-2 animate-reveal">
+          <div class="text-2xl">🏆</div>
+          <div class="text-base font-bold">本組 10 題測驗全部過關！</div>
+          <p id="quiz-sprint-done-sub" class="text-xs text-muted">這 10 個已自動排入間隔複習，可以回去繼續背下一組了。</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            <button id="btn-quiz-sprint-next-cards" type="button" class="min-h-[44px] px-4 py-2.5 rounded-xl accent-bg text-sm font-semibold active:scale-[0.98] transition">👉 回字卡背下一組 10 張</button>
+            <button id="btn-quiz-sprint-retry" type="button" class="min-h-[44px] px-4 py-2.5 rounded-xl card-surface text-sm font-semibold active:scale-[0.98] transition">🔁 再考一次這 10 題</button>
           </div>
         </div>
 
-        <div id="quiz-options" class="grid grid-cols-1 gap-2.5"></div>
+        <div id="quiz-active-area" class="space-y-3.5">
+          <div id="quiz-fallback-notice" class="hidden text-[11px] text-center px-3 py-1.5 rounded-lg surface-2 text-muted"></div>
 
-        <div id="quiz-feedback" class="hidden rounded-xl p-3.5 text-sm space-y-2.5 animate-reveal">
-          <div id="quiz-fb-title" class="font-bold"></div>
-          <div id="quiz-fb-ex" class="hidden text-xs leading-relaxed opacity-95"></div>
-          <div id="quiz-fb-note" class="text-xs opacity-90 whitespace-pre-line"></div>
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button id="btn-quiz-review" type="button" aria-pressed="false" class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition flex items-center justify-center gap-1">🔁 還沒熟悉</button>
-            <button id="btn-quiz-known" type="button" aria-pressed="false" class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition flex items-center justify-center gap-1">✓ 熟悉</button>
+          <div class="py-2 text-center space-y-2">
+            <div id="quiz-cat" class="text-xs font-medium text-muted"></div>
+            <div id="quiz-prompt" class="text-2xl sm:text-3xl font-bold break-words leading-relaxed"></div>
+            <div id="quiz-pos" class="text-xs text-muted"></div>
+            <div id="quiz-hint-wrap" class="hidden pt-1">
+              <button id="btn-quiz-hint" type="button" class="px-3 py-1 rounded-full surface-2 text-xs text-muted hover:opacity-85 transition">💡 看中文提示</button>
+              <div id="quiz-hint-text" class="hidden mt-1.5 text-xs px-3 py-1.5 rounded-lg accent-soft"></div>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button id="btn-quiz-speak-word" type="button" class="px-2.5 py-1.5 rounded-lg card-surface text-xs font-semibold active:scale-[0.98] transition" style="color: var(--text);">🔊 唸單字</button>
-            <button id="btn-quiz-speak-ex" type="button" class="hidden px-2.5 py-1.5 rounded-lg card-surface text-xs font-semibold active:scale-[0.98] transition" style="color: var(--text);">🔊 唸例句</button>
-            <button id="btn-quiz-star" type="button" aria-label="標記重點星號" title="標記重點星號" class="ml-auto px-2.5 py-1.5 rounded-lg card-surface text-xs font-semibold active:scale-[0.98] transition" style="color: var(--text);">☆ 星號</button>
-          </div>
-        </div>
 
-        <div id="quiz-nav-row" class="grid grid-cols-2 gap-2.5">
-          <button id="btn-quiz-prev" type="button" class="hidden min-h-[48px] py-3 rounded-xl card-surface font-semibold text-sm hover:opacity-85 active:scale-[0.98] transition">
-            ← 上一題
-          </button>
-          <button id="btn-quiz-next" type="button" class="hidden min-h-[48px] py-3 rounded-xl accent-bg font-semibold text-sm active:scale-[0.98] transition col-span-2">
-            下一題 →
-          </button>
+          <div id="quiz-options" class="grid grid-cols-1 gap-2.5"></div>
+
+          <div id="quiz-feedback" class="hidden rounded-xl p-3.5 text-sm space-y-2.5 animate-reveal">
+            <div id="quiz-fb-title" class="font-bold"></div>
+            <div id="quiz-fb-srs-hint" class="hidden text-xs font-medium opacity-90"></div>
+            <div id="quiz-fb-compare" class="hidden rounded-lg p-2.5 text-xs space-y-1.5" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);"></div>
+            <div id="quiz-fb-ex" class="hidden text-xs leading-relaxed opacity-95"></div>
+            <div id="quiz-fb-note" class="text-xs opacity-90 whitespace-pre-line"></div>
+            <div id="quiz-fb-memo-wrap" class="rounded-lg px-2.5 py-2 text-xs space-y-1.5" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">
+              <div class="flex items-center justify-between gap-2">
+                <span id="quiz-fb-memo-text" class="min-w-0 break-words"></span>
+                <button id="btn-quiz-memo-edit" type="button" class="shrink-0 px-2 py-0.5 rounded-md surface-2 font-semibold hover:opacity-85 transition">✏️ 小抄</button>
+              </div>
+              <div id="quiz-memo-editor" class="hidden flex items-center gap-1.5">
+                <input id="quiz-memo-input" type="text" maxlength="120" placeholder="輸入聯想、諧音或易混備忘..." class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg surface-2 text-xs outline-none" style="color: var(--text); border: 1px solid var(--border);" />
+                <button id="btn-quiz-memo-save" type="button" class="px-2.5 py-1.5 rounded-lg accent-bg text-xs font-semibold shrink-0">儲存</button>
+              </div>
+            </div>
+            <div id="quiz-fb-family-wrap" class="hidden rounded-lg px-2.5 py-2 text-xs space-y-1.5" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">
+              <button id="btn-quiz-family-toggle" type="button" aria-expanded="false" class="w-full flex items-center justify-between gap-2 font-semibold hover:opacity-85 transition">
+                <span id="quiz-family-title">👀 同家族比一比</span>
+                <span id="quiz-family-chev">展開 ▾</span>
+              </button>
+              <div id="quiz-fb-family-list" class="hidden space-y-1.5 pt-1 border-t border-theme"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-0.5">
+              <button id="btn-quiz-review" type="button" aria-pressed="false" class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition flex items-center justify-center gap-1">🔁 未熟練</button>
+              <button id="btn-quiz-known" type="button" aria-pressed="false" class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold active:scale-[0.98] transition flex items-center justify-center gap-1">✓ 熟練</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btn-quiz-speak-word" type="button" class="px-2.5 py-1.5 rounded-lg card-surface text-xs font-semibold active:scale-[0.98] transition" style="color: var(--text);">🔊 唸單字</button>
+              <button id="btn-quiz-speak-ex" type="button" class="hidden px-2.5 py-1.5 rounded-lg card-surface text-xs font-semibold active:scale-[0.98] transition" style="color: var(--text);">🔊 唸例句</button>
+              <button id="btn-quiz-star" type="button" aria-label="標記重點星號" title="標記重點星號" class="ml-auto px-2.5 py-1.5 rounded-lg card-surface text-xs font-semibold active:scale-[0.98] transition" style="color: var(--text);">☆ 星號</button>
+            </div>
+          </div>
+
+          <div id="quiz-nav-row" class="grid grid-cols-2 gap-2.5">
+            <button id="btn-quiz-prev" type="button" class="hidden min-h-[48px] py-3 rounded-xl card-surface font-semibold text-sm hover:opacity-85 active:scale-[0.98] transition">
+              ← 上一題
+            </button>
+            <button id="btn-quiz-next" type="button" class="hidden min-h-[48px] py-3 rounded-xl accent-bg font-semibold text-sm active:scale-[0.98] transition col-span-2">
+              下一題 →
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -365,7 +478,7 @@
 
       <!-- Export Progress Code -->
       <div class="space-y-1.5">
-        <label for="sync-code-out" class="block text-xs font-semibold">1. 複製目前的進度碼（含熟記、重刷與⭐星號）</label>
+        <label for="sync-code-out" class="block text-xs font-semibold">1. 複製目前的進度碼（含熟練、未熟練、錯題排程與⭐星號）</label>
         <textarea id="sync-code-out" readonly rows="2" class="w-full px-3 py-2 rounded-xl surface-2 text-xs font-mono break-all outline-none resize-none"></textarea>
         <div class="flex gap-2">
           <button id="btn-copy-code" type="button" class="flex-1 py-2 rounded-xl accent-bg text-xs font-semibold hover:opacity-90 transition">📋 一鍵複製進度碼</button>
@@ -375,8 +488,8 @@
 
       <!-- Import Progress Code -->
       <div class="space-y-1.5 pt-2 border-t border-theme">
-        <label for="sync-code-in" class="block text-xs font-semibold">2. 貼上進度碼（相容 V1 / V2）或匯入備份檔還原</label>
-        <textarea id="sync-code-in" rows="2" placeholder="在這裡貼上 V2|K:... 或 V1|K:... 進度碼" class="w-full px-3 py-2 rounded-xl card-surface text-xs font-mono outline-none resize-none"></textarea>
+        <label for="sync-code-in" class="block text-xs font-semibold">2. 貼上進度碼（相容 V1 / V2 / V3）或匯入備份檔還原</label>
+        <textarea id="sync-code-in" rows="2" placeholder="在這裡貼上 V3|K:... 或 V2|K:... 進度碼" class="w-full px-3 py-2 rounded-xl card-surface text-xs font-mono outline-none resize-none"></textarea>
         <div class="flex gap-2">
           <button id="btn-apply-code" type="button" class="flex-1 py-2 rounded-xl font-semibold text-xs transition" style="background-color: var(--good-bg); color: var(--good);">📥 套用進度碼</button>
           <label for="input-import-file" class="px-3.5 py-2 rounded-xl card-surface text-xs font-medium hover:opacity-85 transition cursor-pointer text-center">⬆️ 匯入備份檔</label>
@@ -414,16 +527,22 @@
     const SHEET_ID = '1cLVoptUMDxUN-j-rhHKIu8ccdQct3NDsXvx5frR58aE';
     const STORAGE_KEY = 'my_vocab_progress_v1';
     const STAR_KEY = 'my_vocab_starred_v1';
+    const SRS_KEY = 'my_vocab_srs_v1';
+    const PREF_KEY = 'my_vocab_prefs_v1';
     const THEME_KEY = 'my_vocab_theme_v1';
     const CACHE_KEY = 'my_vocab_cloud_extra_v3';
     const AUTO_EX_KEY = 'my_vocab_auto_ex_v1';
     const GAS_URL_KEY = 'my_vocab_gas_url_v1';
     const RATE_KEY = 'my_vocab_rate_v1';
     const LAST_SYNC_KEY = 'my_vocab_last_sync_v1';
+    const DAY_MS = 86400000;
+    const SRS_DAYS = [1, 3, 7, 14, 30];
     const POLY_CAT = '🔥 必考一字多義';
     const BASE_CATEGORIES = [...CATEGORIES];
 
     let VOCAB = [...BASE_VOCAB];
+    let VOCAB_BY_ID = new Map(VOCAB.map(it => [it.id, it]));
+    let familyIndex = null;
     let cloudState = { extras: [], dynamicCats: [], tagMap: {} };
     let autoExCache = {};
     try {
@@ -902,6 +1021,8 @@
       const rank = new Map(CATEGORIES.map((c, i) => [c, i]));
       merged.sort((a, b) => (rank.get(a.cat) ?? 99) - (rank.get(b.cat) ?? 99) || a.word.toLowerCase().localeCompare(b.word.toLowerCase()));
       VOCAB = merged;
+      VOCAB_BY_ID = new Map(merged.map(it => [it.id, it]));
+      familyIndex = null;
       return updatedExisting;
     }
 
@@ -1201,6 +1322,28 @@
       if (savedS) starred = JSON.parse(savedS);
     } catch (e) {}
 
+    let srs = {}; // id -> { w, s, due, last, conf, memo }
+    try {
+      const savedSrs = localStorage.getItem(SRS_KEY);
+      if (savedSrs) {
+        const parsedSrs = JSON.parse(savedSrs);
+        if (parsedSrs && typeof parsedSrs === 'object') srs = parsedSrs;
+      }
+    } catch (e) {}
+
+    let userPrefs = { cardMode: 'en2zh', autoSpeak: false, hardDistractors: true };
+    try {
+      const savedPrefs = localStorage.getItem(PREF_KEY);
+      if (savedPrefs) {
+        const p = JSON.parse(savedPrefs);
+        if (p && typeof p === 'object') {
+          if (p.cardMode === 'en2zh' || p.cardMode === 'zh2en' || p.cardMode === 'cloze') userPrefs.cardMode = p.cardMode;
+          if (typeof p.autoSpeak === 'boolean') userPrefs.autoSpeak = p.autoSpeak;
+          if (typeof p.hardDistractors === 'boolean') userPrefs.hardDistractors = p.hardDistractors;
+        }
+      }
+    } catch (e) {}
+
     let gasUrl = '';
     try {
       gasUrl = localStorage.getItem(GAS_URL_KEY) || '';
@@ -1225,15 +1368,27 @@
     let state = {
       mode: 'cards', // 'cards' | 'list' | 'quiz'
       cats: [], // empty = 全部; non-empty = multi-select union (OR)
-      status: 'all', // 'all' | 'unlearned' | 'review' | 'starred' | 'known'
+      status: 'all', // 'all' | 'due' | 'hard' | 'review' | 'unlearned' | 'starred' | 'known'
       deck: [],
       cardIdx: 0,
       flipped: false,
+      cardMode: userPrefs.cardMode, // 'en2zh' | 'zh2en' | 'cloze'
+      autoSpeak: userPrefs.autoSpeak,
+      cardRecentLapsed: {}, // id -> true
+      cardFamilyOpen: false,
+      cardMemoEditing: false,
+      sprintActive: false,
+      sprintBatchIds: [],
+      sprintQueue: [],
+      sprintCleared: {},
+      sprintNeedsDouble: {},
+      sprintDone: false,
       search: '',
       maskZh: false,
-      listSort: 'default', // 'default' | 'review' | 'az'
+      listSort: 'default', // 'default' | 'hard' | 'review' | 'az'
       listLimit: 60,
       quizMode: 'en2zh', // 'en2zh' | 'zh2en' | 'cloze'
+      hardDistractors: userPrefs.hardDistractors,
       quizHistory: [],
       quizIdx: -1,
       quizCurrent: null,
@@ -1244,17 +1399,313 @@
       quizWrongIds: [],
       quizWrongOnly: false,
       quizNextLocked: false,
-      quizScopeOpen: false
+      quizScopeOpen: false,
+      quizStep: 0,
+      quizRetryQueue: [], // { id, dueAt, mode, label }
+      quizRecentIds: [],
+      quizFamilyOpen: false,
+      quizMemoEditing: false,
+      quizSprintIds: null,
+      quizSprintCleared: {},
+      quizSprintDone: false
     };
 
     let gasPushTimer = null;
     function saveProgress() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {}
       try { localStorage.setItem(STAR_KEY, JSON.stringify(starred)); } catch (e) {}
+      try { localStorage.setItem(SRS_KEY, JSON.stringify(srs)); } catch (e) {}
       if (gasUrl) {
         clearTimeout(gasPushTimer);
         gasPushTimer = setTimeout(() => pushProgressToGAS(true), 2500);
       }
+    }
+
+    function savePrefs() {
+      try { localStorage.setItem(PREF_KEY, JSON.stringify(userPrefs)); } catch (e) {}
+    }
+
+    function getSrs(id) {
+      const e = srs[id];
+      if (!e || typeof e !== 'object') return { w: 0, s: 0, due: 0, last: 0, conf: [], memo: '' };
+      return {
+        w: e.w || 0,
+        s: e.s || 0,
+        due: e.due || 0,
+        last: e.last || 0,
+        conf: Array.isArray(e.conf) ? e.conf : [],
+        memo: typeof e.memo === 'string' ? e.memo : ''
+      };
+    }
+
+    function ensureSrs(id) {
+      if (!srs[id] || typeof srs[id] !== 'object') {
+        srs[id] = { w: 0, s: 0, due: 0, last: 0, conf: [], memo: '' };
+      }
+      if (!Array.isArray(srs[id].conf)) srs[id].conf = [];
+      if (typeof srs[id].memo !== 'string') srs[id].memo = '';
+      return srs[id];
+    }
+
+    function isDueForReview(item) {
+      const st = progress[item.id];
+      if (st === 'review') return true;
+      const e = srs[item.id];
+      return !!(st === 'known' && e && e.due > 0 && e.due <= Date.now());
+    }
+
+    function isHardItem(item) {
+      const e = srs[item.id];
+      return !!(e && e.w >= 2);
+    }
+
+    function recordLapse(id, confusedId) {
+      const now = Date.now();
+      const entry = ensureSrs(id);
+      entry.w = (entry.w || 0) + 1;
+      entry.s = 0;
+      entry.last = now;
+      entry.due = now;
+      if (confusedId && confusedId !== id) {
+        entry.conf = [confusedId, ...entry.conf.filter(c => c !== confusedId)].slice(0, 3);
+      }
+      progress[id] = 'review';
+      saveProgress();
+    }
+
+    function recordPass(id, opts) {
+      const manual = !!(opts && opts.manual);
+      const now = Date.now();
+      const entry = ensureSrs(id);
+
+      if (manual) {
+        const wasKnown = progress[id] === 'known';
+        progress[id] = 'known';
+        entry.s = wasKnown ? Math.max(2, (entry.s || 1) + 1) : 2;
+        const stage = Math.min(SRS_DAYS.length - 1, Math.max(0, entry.s - 2));
+        const days = SRS_DAYS[stage];
+        entry.due = now + days * DAY_MS;
+        entry.last = now;
+        saveProgress();
+        return { graduated: !wasKnown, days, streak: entry.s };
+      }
+
+      if (progress[id] === 'review') {
+        entry.s = (entry.s || 0) + 1;
+        entry.last = now;
+        if (entry.s >= 2) {
+          progress[id] = 'known';
+          const stage = Math.min(SRS_DAYS.length - 1, Math.max(0, entry.s - 2));
+          const days = SRS_DAYS[stage];
+          entry.due = now + days * DAY_MS;
+          saveProgress();
+          return { graduated: true, days, streak: entry.s };
+        }
+        entry.due = now;
+        saveProgress();
+        return { graduated: false, days: 0, streak: entry.s };
+      }
+
+      if (progress[id] === 'known') {
+        const shouldAdvance = !entry.due || entry.due <= now;
+        if (shouldAdvance) entry.s = Math.max(2, (entry.s || 1) + 1);
+        else entry.s = Math.max(2, entry.s || 2);
+        const stage = Math.min(SRS_DAYS.length - 1, Math.max(0, entry.s - 2));
+        const days = SRS_DAYS[stage];
+        if (shouldAdvance) entry.due = now + days * DAY_MS;
+        entry.last = now;
+        saveProgress();
+        return { graduated: false, days, streak: entry.s };
+      }
+
+      entry.s = (entry.s || 0) + 1;
+      entry.last = now;
+      saveProgress();
+      return { graduated: false, days: 0, streak: entry.s };
+    }
+
+    function setItemMemo(id, text) {
+      const clean = String(text || '').trim().slice(0, 120);
+      if (!clean && !srs[id]) return;
+      const entry = ensureSrs(id);
+      entry.memo = clean;
+      saveProgress();
+    }
+
+    // Phrase & Word Family Index Engine (built lazily)
+    const FAMILY_STOPWORDS = new Set(['a', 'an', 'the', 'sb', 'sth', 'one', 'ones', 'v', 'n', 'adj', 'adv', 'b']);
+    const PHRASE_HEADS = new Set(['in', 'on', 'at', 'by', 'for', 'of', 'to', 'out', 'up', 'off', 'down', 'over', 'under', 'from', 'with', 'beyond', 'against', 'after', 'before', 'through', 'without', 'within', 'take', 'make', 'get', 'put', 'give', 'turn', 'keep', 'look', 'come', 'go', 'bring', 'call', 'set', 'break', 'run', 'fall', 'hold', 'carry', 'stand', 'cut', 'work', 'pay', 'lead', 'stem', 'result', 'be', 'as', 'all', 'no', 'so']);
+
+    function tokenizeItemWord(word) {
+      const cleaned = (word || '')
+        .toLowerCase()
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/\.\.\.|…/g, ' ');
+      return cleaned.split(/[^a-z']+/).filter(t => t && !FAMILY_STOPWORDS.has(t));
+    }
+
+    function extractZhSenses(zh) {
+      const stripped = String(zh || '').replace(/【[^】]*】/g, ' ');
+      const parts = stripped.split(/[；;，,、/／()（）\[\]\s]+/).map(s => s.trim()).filter(s => s.length >= 2);
+      return new Set(parts);
+    }
+
+    function extractNoteAliases(note) {
+      const aliases = new Set();
+      const str = String(note || '');
+      const re = /(?:^|[\n；;，,（(])\s*(?:＝|=|同義[:：]?)\s*([a-z][a-z\s/-]{1,40})/gi;
+      let m;
+      while ((m = re.exec(str)) !== null) {
+        m[1].split('/').forEach(part => {
+          const p = part.trim().toLowerCase();
+          if (p.length >= 2) aliases.add(p);
+        });
+      }
+      return aliases;
+    }
+
+    function ensureFamilyIndex() {
+      if (familyIndex) return familyIndex;
+      const byHead = new Map();
+      const byToken = new Map();
+      const byPref4 = new Map();
+      const byRootCat = new Map();
+      const metaById = new Map();
+
+      const addToMap = (map, key, id) => {
+        if (!key) return;
+        let arr = map.get(key);
+        if (!arr) { arr = []; map.set(key, arr); }
+        arr.push(id);
+      };
+
+      for (const item of VOCAB) {
+        const wLower = (item.word || '').trim().toLowerCase();
+        const tokens = tokenizeItemWord(wLower);
+        const isPhrase = (item.pos || '').toLowerCase().includes('phr') || tokens.length >= 2;
+        const head = tokens[0] || '';
+        const pref4 = (!isPhrase && head.length >= 4) ? head.slice(0, 4) : '';
+        const zhSenses = extractZhSenses(item.zh);
+        const noteAliases = extractNoteAliases(item.note);
+        const rootCat = (item.cat && (item.cat.startsWith('字根') || item.cat.startsWith('字首'))) ? item.cat : '';
+
+        metaById.set(item.id, { wLower, tokens, isPhrase, head, pref4, zhSenses, noteAliases, rootCat });
+
+        if (isPhrase) {
+          addToMap(byHead, head, item.id);
+          const seenTok = new Set();
+          for (const t of tokens) {
+            if (seenTok.has(t)) continue;
+            seenTok.add(t);
+            if (PHRASE_HEADS.has(t) || t.length >= 4) addToMap(byToken, t, item.id);
+          }
+        } else {
+          if (pref4) addToMap(byPref4, pref4, item.id);
+          if (rootCat) addToMap(byRootCat, rootCat, item.id);
+        }
+      }
+
+      familyIndex = { byHead, byToken, byPref4, byRootCat, metaById };
+      return familyIndex;
+    }
+
+    function isSynonymPair(a, b) {
+      if (!a || !b) return false;
+      if (a.id === b.id) return true;
+      const idx = ensureFamilyIndex();
+      const ma = idx.metaById.get(a.id);
+      const mb = idx.metaById.get(b.id);
+      if (!ma || !mb) return false;
+      if (ma.wLower === mb.wLower) return true;
+      if (ma.noteAliases.has(mb.wLower) || mb.noteAliases.has(ma.wLower)) return true;
+      for (const s of ma.zhSenses) {
+        if (mb.zhSenses.has(s)) return true;
+      }
+      return false;
+    }
+
+    function getSimilarItems(target, limit = 8) {
+      if (!target) return null;
+      const idx = ensureFamilyIndex();
+      const mt = idx.metaById.get(target.id);
+      if (!mt) return null;
+
+      const scores = new Map();
+      const addScore = (id, pts) => {
+        if (id === target.id) return;
+        scores.set(id, (scores.get(id) || 0) + pts);
+      };
+
+      const noteLower = (target.note || '').toLowerCase();
+      let headCount = 0;
+
+      if (mt.isPhrase) {
+        for (const id of (idx.byHead.get(mt.head) || [])) {
+          if (id !== target.id) {
+            addScore(id, 22);
+            headCount++;
+          }
+        }
+        for (const t of mt.tokens) {
+          const pts = (t === mt.head) ? 10 : (t.length >= 4 ? 12 : 8);
+          for (const id of (idx.byToken.get(t) || [])) {
+            addScore(id, pts);
+          }
+        }
+      } else {
+        for (const id of (idx.byPref4.get(mt.pref4) || [])) {
+          if (id === target.id) continue;
+          const mc = idx.metaById.get(id);
+          let pts = 14;
+          if (mc && mt.head.length >= 5 && mc.head.slice(0, 5) === mt.head.slice(0, 5)) pts = 24;
+          addScore(id, pts);
+        }
+        if (mt.rootCat) {
+          for (const id of (idx.byRootCat.get(mt.rootCat) || [])) {
+            addScore(id, 9);
+          }
+        }
+      }
+
+      if (noteLower.includes('別和') || noteLower.includes('搞混') || noteLower.includes('混淆')) {
+        for (const cand of VOCAB) {
+          if (cand.id === target.id) continue;
+          const cw = (cand.word || '').trim().toLowerCase();
+          if (cw.length >= 3 && noteLower.includes(cw)) addScore(cand.id, 45);
+        }
+      }
+
+      if (!scores.size) return null;
+      const ranked = [...scores.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, limit)
+        .map(([id]) => VOCAB_BY_ID.get(id))
+        .filter(Boolean);
+
+      if (!ranked.length) return null;
+      const label = mt.isPhrase
+        ? (headCount > 0 && mt.head ? `${mt.head} 家族` : '相似片語 / 介系詞')
+        : (mt.rootCat ? mt.rootCat : '拼字 / 字根相近');
+      return { label, items: ranked };
+    }
+
+    function renderFamilyListHtml(items) {
+      return items.map(it => {
+        const st = progress[it.id];
+        const badge = st === 'known' ? '<span class="text-[10px] px-1.5 py-0.5 rounded" style="background-color: var(--good-bg); color: var(--good);">✓</span>'
+          : (st === 'review' ? '<span class="text-[10px] px-1.5 py-0.5 rounded" style="background-color: var(--warn-bg); color: var(--warn);">🔁</span>' : '');
+        return `<div class="flex items-start justify-between gap-2 py-1 border-b border-theme last:border-b-0">
+          <div class="min-w-0 flex-1 leading-snug">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-bold">${escapeHtml(it.word)}</span>
+              <span class="text-[11px] text-muted">${escapeHtml(it.pos)}</span>
+              ${badge}
+            </div>
+            <div class="text-[11px] text-muted break-words">${escapeHtml(it.zh)}</div>
+          </div>
+          <button type="button" class="family-speak w-7 h-7 rounded-full surface-2 text-xs flex items-center justify-center shrink-0 hover:opacity-80 transition" data-word="${escapeHtml(it.word)}" aria-label="朗讀相似字">🔊</button>
+        </div>`;
+      }).join('');
     }
 
     function applyTheme() {
@@ -1304,6 +1755,12 @@
       } catch (e) {}
     }
 
+    function maybeAutoSpeak(item, phase) {
+      if (!state.autoSpeak || !item) return;
+      if (phase === 'front' && state.cardMode === 'en2zh') speakWord(item.word);
+      else if (phase === 'flip' && state.cardMode !== 'en2zh') speakWord(item.word);
+    }
+
     function itemMatchesCat(item, cat) {
       if (cat === POLY_CAT) return isPolysemyItem(item);
       const tags = Array.isArray(item.tags) ? item.tags : [];
@@ -1313,6 +1770,8 @@
 
     function itemMatchesStatus(item) {
       const st = progress[item.id] || 'unlearned';
+      if (state.status === 'due') return isDueForReview(item);
+      if (state.status === 'hard') return isHardItem(item);
       if (state.status === 'known' && st !== 'known') return false;
       if (state.status === 'review' && st !== 'review') return false;
       if (state.status === 'unlearned' && st === 'known') return false;
@@ -1341,6 +1800,62 @@
       });
     }
 
+    function getCurrentCardItem() {
+      if (state.sprintActive) {
+        if (state.sprintDone || !state.sprintQueue.length) return null;
+        return VOCAB_BY_ID.get(state.sprintQueue[0]) || null;
+      }
+      return state.deck[state.cardIdx] || null;
+    }
+
+    function startCardSprint(advanceBatch = false) {
+      let pool = getFilteredList();
+      if (!pool.length) {
+        pool = state.cats.length > 0
+          ? VOCAB.filter(it => state.cats.some(c => itemMatchesCat(it, c)))
+          : [...VOCAB];
+      }
+      if (!pool.length) {
+        showToast('目前篩選下沒有單字可進行 10 張專攻');
+        return false;
+      }
+
+      const prevSet = advanceBatch ? new Set(state.sprintBatchIds) : new Set();
+      const scoreItem = (it) => {
+        const s = getSrs(it.id);
+        const st = progress[it.id];
+        if (isHardItem(it)) return 1000 + Math.min(900, s.w * 20);
+        if (isDueForReview(it) && st === 'known') return 800;
+        if (st === 'review') return 600;
+        if (!st) return 400;
+        return 100;
+      };
+
+      const sortFn = (a, b) => {
+        const diff = scoreItem(b) - scoreItem(a);
+        if (diff !== 0) return diff;
+        return a.word.toLowerCase().localeCompare(b.word.toLowerCase());
+      };
+
+      let candidates = pool.filter(it => !prevSet.has(it.id)).sort(sortFn);
+      if (candidates.length < 10 && prevSet.size > 0) {
+        const rest = pool.filter(it => prevSet.has(it.id)).sort(sortFn);
+        candidates = [...candidates, ...rest];
+      }
+
+      const batch = candidates.slice(0, 10);
+      state.sprintBatchIds = batch.map(it => it.id);
+      state.sprintQueue = batch.map(it => it.id);
+      state.sprintCleared = {};
+      state.sprintNeedsDouble = {};
+      state.sprintDone = false;
+      state.sprintActive = true;
+      state.flipped = false;
+      state.cardFamilyOpen = false;
+      state.cardMemoEditing = false;
+      return true;
+    }
+
     function rebuildDeck(keepWordId) {
       const prevId = keepWordId || (state.deck[state.cardIdx] ? state.deck[state.cardIdx].id : null);
       state.deck = getFilteredList();
@@ -1352,20 +1867,24 @@
       }
       if (state.cardIdx >= state.deck.length) state.cardIdx = 0;
       state.flipped = false;
+      state.cardFamilyOpen = false;
+      state.cardMemoEditing = false;
     }
 
     function renderHeaderStats() {
       let knownCount = 0;
-      let reviewCount = 0;
+      let dueCount = 0;
+      let hardCount = 0;
       let starCount = 0;
       for (const item of VOCAB) {
         if (progress[item.id] === 'known') knownCount++;
-        else if (progress[item.id] === 'review') reviewCount++;
+        if (isDueForReview(item)) dueCount++;
+        if (isHardItem(item)) hardCount++;
         if (starred[item.id]) starCount++;
       }
       const syncStr = lastSyncAt ? ` · 同步：${formatSyncTime(lastSyncAt)}` : '';
       document.getElementById('header-stats').textContent =
-        `共 ${VOCAB.length} 筆 · 熟記 ${knownCount} · 重刷 ${reviewCount}${starCount ? ' · ⭐ ' + starCount : ''}${syncStr}`;
+        `共 ${VOCAB.length} · 熟練 ${knownCount} · 待複習 ${dueCount}${hardCount ? ' · 💀 ' + hardCount : ''}${starCount ? ' · ⭐ ' + starCount : ''}${syncStr}`;
     }
 
     function renderCategoryPills() {
@@ -1411,22 +1930,35 @@
           ? '<button type="button" data-action="select-all-phrases" class="px-2 py-0.5 rounded-full card-surface font-medium hover:opacity-85 transition">⚡ 合併全部片語</button>'
           : '';
         if (state.cats.length === 0) {
-          bar.innerHTML = '<span>☑️ 可點選多個分類一起讀</span>' + comboBtn;
+          bar.innerHTML = comboBtn + '<span class="text-muted">點分類篩選（可複選）</span>';
         } else if (state.cats.length === 1) {
-          bar.innerHTML = '<span>☑️ 已選 1 個分類（再點其他分類可一起讀）</span>' + comboBtn + '<button type="button" data-action="clear-cats" class="underline hover:opacity-80 ml-1">重設為全部</button>';
+          bar.innerHTML = comboBtn + '<button type="button" data-action="clear-cats" class="px-2 py-0.5 rounded-full surface-2 hover:opacity-80">↺ 回全部</button>';
         } else {
           const chips = state.cats.map(c =>
             `<button type="button" data-remove-cat="${escapeHtml(c)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full surface-2 hover:opacity-80">${escapeHtml(c)} <span aria-hidden="true">✕</span></button>`
           ).join('');
-          bar.innerHTML = `<span>已合併 ${state.cats.length} 個分類：</span>${chips}<button type="button" data-action="clear-cats" class="underline hover:opacity-80 ml-1">清除全部</button>`;
+          bar.innerHTML = `${chips}<button type="button" data-action="clear-cats" class="underline hover:opacity-80 ml-1">清除</button>`;
         }
       }
     }
 
     function renderStatusButtons() {
+      let dueCnt = 0;
+      let hardCnt = 0;
+      for (const item of VOCAB) {
+        if (state.cats.length > 0 && !state.cats.some(c => itemMatchesCat(item, c))) continue;
+        if (isDueForReview(item)) dueCnt++;
+        if (isHardItem(item)) hardCnt++;
+      }
       document.querySelectorAll('.status-btn').forEach(btn => {
-        const active = btn.dataset.status === state.status;
-        btn.className = 'status-btn px-2.5 py-1 rounded-full font-medium transition ' +
+        const st = btn.dataset.status;
+        const active = st === state.status;
+        if (st === 'due') {
+          btn.textContent = dueCnt > 0 ? `📅 待複習 (${dueCnt})` : '📅 待複習';
+        } else if (st === 'hard') {
+          btn.textContent = hardCnt > 0 ? `💀 常錯 (${hardCnt})` : '💀 常錯';
+        }
+        btn.className = 'status-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition ' +
           (active ? 'accent-bg' : 'surface-2 text-muted hover:opacity-85');
       });
     }
@@ -1441,19 +1973,73 @@
           el.className = 'mode-tab py-1.5 rounded-lg transition text-muted';
         }
       });
+      document.getElementById('cat-filter-section').classList.toggle('hidden', state.mode === 'quiz');
       document.getElementById('view-cards').classList.toggle('hidden', state.mode !== 'cards');
       document.getElementById('view-list').classList.toggle('hidden', state.mode !== 'list');
       document.getElementById('view-quiz').classList.toggle('hidden', state.mode !== 'quiz');
     }
 
     function renderCard() {
+      document.querySelectorAll('.card-mode-btn').forEach(btn => {
+        const active = btn.dataset.cmode === state.cardMode;
+        btn.className = 'card-mode-btn px-2.5 py-1 rounded-full font-medium transition ' +
+          (active ? 'accent-bg shadow-sm' : 'text-muted hover:opacity-85');
+      });
+
+      const sprintBtn = document.getElementById('btn-card-sprint');
+      if (sprintBtn) {
+        sprintBtn.setAttribute('aria-pressed', String(state.sprintActive));
+        sprintBtn.textContent = state.sprintActive ? '🎯 專攻中' : '🎯 10張專攻';
+        sprintBtn.className = 'px-2.5 py-1 rounded-full font-medium transition ' +
+          (state.sprintActive ? 'accent-bg shadow-sm' : 'card-surface hover:opacity-85');
+      }
+
+      const autoBtn = document.getElementById('btn-card-autospeak');
+      if (autoBtn) {
+        autoBtn.setAttribute('aria-pressed', String(state.autoSpeak));
+        autoBtn.textContent = state.autoSpeak ? '🔊 自動唸：開' : '🔇 自動唸';
+        autoBtn.className = 'px-2.5 py-1 rounded-full font-medium transition ' +
+          (state.autoSpeak ? 'accent-bg shadow-sm' : 'card-surface hover:opacity-85');
+      }
+
       const area = document.getElementById('flashcard-area');
       const empty = document.getElementById('cards-empty');
       const controls = document.getElementById('card-controls');
       const counter = document.getElementById('deck-counter');
       const bar = document.getElementById('card-progress-bar');
+      const sprintBar = document.getElementById('card-sprint-bar');
+      const sprintText = document.getElementById('card-sprint-text');
+      const sprintDoneEl = document.getElementById('card-sprint-done');
 
-      if (!state.deck.length) {
+      if (state.sprintActive) {
+        const total = state.sprintBatchIds.length;
+        const cleared = Object.keys(state.sprintCleared).length;
+        sprintBar.classList.remove('hidden');
+        sprintText.textContent = `🎯 本輪專攻：已過關 ${cleared} / ${total}`;
+      } else {
+        sprintBar.classList.add('hidden');
+      }
+
+      if (state.sprintActive && state.sprintDone) {
+        area.classList.add('hidden');
+        controls.classList.add('hidden');
+        empty.classList.add('hidden');
+        sprintDoneEl.classList.remove('hidden');
+        const total = state.sprintBatchIds.length;
+        counter.textContent = `專攻過關 ${total} / ${total}`;
+        bar.style.width = '100%';
+        const summaryEl = document.getElementById('card-sprint-summary');
+        summaryEl.innerHTML = state.sprintBatchIds.map(id => {
+          const it = VOCAB_BY_ID.get(id);
+          return it ? `<span class="px-2.5 py-1 rounded-full card-surface text-xs font-medium">${escapeHtml(it.word)}</span>` : '';
+        }).join('');
+        return;
+      }
+
+      sprintDoneEl.classList.add('hidden');
+
+      const item = getCurrentCardItem();
+      if (!item) {
         area.classList.add('hidden');
         controls.classList.add('hidden');
         empty.classList.remove('hidden');
@@ -1466,23 +2052,81 @@
       controls.classList.remove('hidden');
       empty.classList.add('hidden');
 
-      const item = state.deck[state.cardIdx];
       const st = progress[item.id];
+      const srsInfo = getSrs(item.id);
       const isStar = !!starred[item.id];
-      const statusLabel = st === 'known' ? ' · ✓已熟記' : (st === 'review' ? ' · 🔁待重刷' : '');
+      const statusLabel = st === 'known' ? ' · ✓熟練' : (st === 'review' ? ' · 🔁未熟練' : '');
 
-      counter.textContent = `${state.cardIdx + 1} / ${state.deck.length}`;
-      bar.style.width = `${((state.cardIdx + 1) / state.deck.length) * 100}%`;
+      if (state.sprintActive) {
+        const total = state.sprintBatchIds.length || 1;
+        const cleared = Object.keys(state.sprintCleared).length;
+        counter.textContent = `過關 ${cleared} / ${total}`;
+        bar.style.width = `${(cleared / total) * 100}%`;
+      } else {
+        counter.textContent = `${state.cardIdx + 1} / ${state.deck.length}`;
+        bar.style.width = `${((state.cardIdx + 1) / state.deck.length) * 100}%`;
+      }
 
       document.getElementById('card-cat-badge').textContent = item.cat + statusLabel;
       document.getElementById('card-page-badge').textContent = item.pages;
+
+      const statusChip = document.getElementById('card-status-chip');
+      if (state.cardRecentLapsed[item.id]) {
+        statusChip.textContent = '🔁 剛才不熟';
+        statusChip.style.backgroundColor = 'var(--warn-bg)';
+        statusChip.style.color = 'var(--warn)';
+        statusChip.classList.remove('hidden');
+      } else if (isHardItem(item)) {
+        statusChip.textContent = `💀 錯 ${srsInfo.w} 次`;
+        statusChip.style.backgroundColor = 'var(--bad-bg)';
+        statusChip.style.color = 'var(--bad)';
+        statusChip.classList.remove('hidden');
+      } else if (state.sprintActive && state.sprintNeedsDouble[item.id]) {
+        statusChip.textContent = '🔁 再確認 1 次';
+        statusChip.style.backgroundColor = 'var(--warn-bg)';
+        statusChip.style.color = 'var(--warn)';
+        statusChip.classList.remove('hidden');
+      } else if (isDueForReview(item) && st === 'known') {
+        statusChip.textContent = '📅 到期複習';
+        statusChip.style.backgroundColor = 'var(--accent-soft)';
+        statusChip.style.color = 'var(--accent)';
+        statusChip.classList.remove('hidden');
+      } else {
+        statusChip.classList.add('hidden');
+      }
+
       const starBtn = document.getElementById('btn-star');
       starBtn.textContent = isStar ? '★' : '☆';
       starBtn.classList.toggle('star-active', isStar);
 
-      document.getElementById('card-word').textContent = item.word;
-      document.getElementById('card-pos').textContent = item.pos;
-      document.getElementById('card-zh').textContent = item.zh;
+      const frontMain = document.getElementById('card-front-main');
+      const posEl = document.getElementById('card-pos');
+      const hintWrap = document.getElementById('card-front-hint-wrap');
+      const hintText = document.getElementById('card-front-hint-text');
+      const backPrimary = document.getElementById('card-back-primary');
+      const cloze = state.cardMode === 'cloze' ? getClozeCached(item) : null;
+
+      if (state.cardMode === 'cloze' && cloze) {
+        frontMain.className = 'text-base sm:text-lg font-semibold break-words leading-relaxed text-left px-3 py-3 rounded-xl surface-2';
+        frontMain.innerHTML = state.flipped ? cloze.revealedHtml : cloze.maskedHtml;
+        posEl.textContent = `詞性提示：${item.pos}`;
+        hintWrap.classList.toggle('hidden', state.flipped);
+        hintText.classList.add('hidden');
+        hintText.textContent = `中文語意：${item.zh}`;
+        backPrimary.textContent = `${item.word}（${item.zh}）`;
+      } else if (state.cardMode === 'zh2en' || (state.cardMode === 'cloze' && !cloze)) {
+        frontMain.className = 'text-2xl sm:text-3xl font-bold tracking-tight break-words leading-snug';
+        frontMain.textContent = item.zh;
+        posEl.textContent = item.pos;
+        hintWrap.classList.add('hidden');
+        backPrimary.textContent = `${item.word}`;
+      } else {
+        frontMain.className = 'text-3xl sm:text-4xl font-bold tracking-tight break-words';
+        frontMain.textContent = item.word;
+        posEl.textContent = item.pos;
+        hintWrap.classList.add('hidden');
+        backPrimary.textContent = item.zh;
+      }
 
       const exWrap = document.getElementById('card-ex-wrap');
       if (item.ex) {
@@ -1498,6 +2142,31 @@
         noteWrap.classList.remove('hidden');
       } else {
         noteWrap.classList.add('hidden');
+      }
+
+      const memoText = document.getElementById('card-memo-text');
+      const cleanMemo = (srsInfo.memo || '').trim();
+      if (cleanMemo) {
+        memoText.textContent = `✏️ 我的記憶小抄：${cleanMemo}`;
+        memoText.classList.remove('text-muted');
+      } else {
+        memoText.textContent = '✏️ 記憶小抄：點右側寫諧音或易混區別';
+        memoText.classList.add('text-muted');
+      }
+      document.getElementById('card-memo-editor').classList.toggle('hidden', !state.cardMemoEditing);
+
+      const famWrap = document.getElementById('card-family-wrap');
+      const sim = getSimilarItems(item, 8);
+      if (sim && sim.items.length > 0) {
+        famWrap.classList.remove('hidden');
+        document.getElementById('card-family-title').textContent = `👀 同家族比一比（${sim.label} · ${sim.items.length} 個）`;
+        document.getElementById('card-family-chev').textContent = state.cardFamilyOpen ? '收合 ▴' : '展開 ▾';
+        document.getElementById('btn-card-family-toggle').setAttribute('aria-expanded', String(state.cardFamilyOpen));
+        const famList = document.getElementById('card-family-list');
+        famList.classList.toggle('hidden', !state.cardFamilyOpen);
+        if (state.cardFamilyOpen) famList.innerHTML = renderFamilyListHtml(sim.items);
+      } else {
+        famWrap.classList.add('hidden');
       }
 
       const backEl = document.getElementById('card-back');
@@ -1516,7 +2185,16 @@
 
     function renderList() {
       const items = [...getFilteredList()];
-      if (state.listSort === 'review') {
+      if (state.listSort === 'hard') {
+        items.sort((a, b) => {
+          const wa = getSrs(a.id).w;
+          const wb = getSrs(b.id).w;
+          if (wb !== wa) return wb - wa;
+          const ra = progress[a.id] === 'review' ? 1 : 0;
+          const rb = progress[b.id] === 'review' ? 1 : 0;
+          return rb - ra;
+        });
+      } else if (state.listSort === 'review') {
         const rank = (id) => progress[id] === 'review' ? 0 : (progress[id] === 'known' ? 2 : 1);
         items.sort((a, b) => rank(a.id) - rank(b.id));
       } else if (state.listSort === 'az') {
@@ -1524,7 +2202,7 @@
       }
       document.querySelectorAll('.list-sort-btn').forEach(btn => {
         const active = btn.dataset.sort === state.listSort;
-        btn.className = 'list-sort-btn px-2.5 py-1 rounded-full font-medium transition ' +
+        btn.className = 'list-sort-btn shrink-0 px-2.5 py-1 rounded-full font-medium transition ' +
           (active ? 'accent-bg' : 'surface-2 text-muted hover:opacity-85');
       });
       document.getElementById('deck-counter').textContent = `顯示 ${Math.min(state.listLimit, items.length)} / ${items.length} 筆`;
@@ -1543,6 +2221,7 @@
       const slice = items.slice(0, state.listLimit);
       container.innerHTML = slice.map(item => {
         const st = progress[item.id];
+        const srsInfo = getSrs(item.id);
         const isStar = !!starred[item.id];
         const isReview = st === 'review';
         const isKnown = st === 'known';
@@ -1552,6 +2231,10 @@
         const knownStyle = isKnown
           ? 'background-color: var(--good-bg); color: var(--good); border: 1.5px solid var(--good);'
           : 'background-color: var(--surface-2); color: var(--muted); border: 1px solid var(--border);';
+        const hardBadge = srsInfo.w > 0
+          ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold" style="background-color: var(--bad-bg); color: var(--bad);">💀 錯 ${srsInfo.w} 次</span>`
+          : '';
+        const cleanMemo = (srsInfo.memo || '').trim();
         return `
           <div class="card-surface rounded-xl p-3.5 space-y-2" data-item-id="${item.id}">
             <div class="flex items-start justify-between gap-2">
@@ -1560,6 +2243,7 @@
                   <span class="text-base font-bold break-words">${escapeHtml(item.word)}</span>
                   <span class="text-xs text-muted">${escapeHtml(item.pos)}</span>
                   <span class="text-[11px] px-2 py-0.5 rounded-full accent-soft">${escapeHtml(item.cat)}</span>
+                  ${hardBadge}
                 </div>
                 <div class="list-zh text-sm mt-1 ${state.maskZh ? 'blur-zh cursor-pointer' : ''}" title="點擊查看">${escapeHtml(item.zh)}</div>
               </div>
@@ -1570,6 +2254,7 @@
             </div>
             ${item.ex ? `<div class="text-xs text-muted leading-relaxed">例句：${escapeHtml(item.ex)}</div>` : ''}
             ${item.note ? `<div class="text-xs px-2.5 py-1.5 rounded-lg surface-2 text-muted whitespace-pre-line">💡 ${escapeHtml(item.note)}</div>` : ''}
+            ${cleanMemo ? `<div class="text-xs px-2.5 py-1.5 rounded-lg accent-soft whitespace-pre-line">✏️ 小抄：${escapeHtml(cleanMemo)}</div>` : ''}
             <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-theme">
               <button type="button" class="list-status-btn min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.98] transition flex items-center justify-center gap-1" style="${reviewStyle}" data-id="${item.id}" data-status="review" aria-pressed="${isReview}">${isReview ? '🔁 已標記未熟練' : '🔁 未熟練'}</button>
               <button type="button" class="list-status-btn min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.98] transition flex items-center justify-center gap-1" style="${knownStyle}" data-id="${item.id}" data-status="known" aria-pressed="${isKnown}">${isKnown ? '✓ 已標記熟練' : '✓ 熟練'}</button>
@@ -1590,12 +2275,113 @@
       return 'n';
     }
 
+    function pickWeightedQuizCandidate(items, recentSet) {
+      if (!items || !items.length) return null;
+      let pool = items.filter(it => !recentSet.has(it.id));
+      if (!pool.length) pool = items;
+      let totalWeight = 0;
+      const weights = pool.map(it => {
+        const st = progress[it.id];
+        const s = getSrs(it.id);
+        let w = 1;
+        if (st === 'review') w += 4;
+        if (isHardItem(it)) w += Math.min(8, (s.w || 0) * 2.5);
+        if (isDueForReview(it)) w += 4;
+        if (starred[it.id]) w += 1.5;
+        if (!st) w += 1.5;
+        if (st === 'known' && !isDueForReview(it)) w = 0.4;
+        totalWeight += w;
+        return w;
+      });
+      let r = Math.random() * totalWeight;
+      for (let i = 0; i < pool.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return pool[i];
+      }
+      return pool[pool.length - 1];
+    }
+
+    function shuffleCopy(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function buildQuizDistractors(target, mode, scopePool) {
+      const distractors = [];
+      const usedIds = new Set([target.id]);
+      const usedWords = new Set([(target.word || '').trim().toLowerCase()]);
+      const tPos = normPos(target.pos);
+
+      const canUse = (cand, strict) => {
+        if (!cand || usedIds.has(cand.id)) return false;
+        const wk = (cand.word || '').trim().toLowerCase();
+        if (usedWords.has(wk)) return false;
+        if (strict) {
+          if ((cand.zh || '').trim() === (target.zh || '').trim()) return false;
+          if (isSynonymPair(target, cand)) return false;
+        }
+        return true;
+      };
+
+      const pushFrom = (cands, strict = true) => {
+        for (const cand of cands) {
+          if (distractors.length >= 3) break;
+          if (canUse(cand, strict)) {
+            usedIds.add(cand.id);
+            usedWords.add((cand.word || '').trim().toLowerCase());
+            distractors.push(cand);
+          }
+        }
+      };
+
+      if (state.hardDistractors) {
+        const s = getSrs(target.id);
+        if (Array.isArray(s.conf) && s.conf.length) {
+          const confItems = s.conf.map(cid => VOCAB_BY_ID.get(cid)).filter(Boolean);
+          pushFrom(confItems, true);
+        }
+        if (distractors.length < 3) {
+          const sim = getSimilarItems(target, 12);
+          if (sim && sim.items.length) {
+            const topSim = shuffleCopy(sim.items.slice(0, 8));
+            const samePosSim = topSim.filter(c => normPos(c.pos) === tPos);
+            pushFrom(samePosSim, true);
+            pushFrom(topSim, true);
+          }
+        }
+      }
+
+      if (distractors.length < 3 && scopePool && scopePool.length) {
+        const samePosScope = shuffleCopy(scopePool.filter(v => normPos(v.pos) === tPos));
+        pushFrom(samePosScope, true);
+        if (mode !== 'cloze' && distractors.length < 3) {
+          pushFrom(shuffleCopy(scopePool), true);
+        }
+      }
+      if (distractors.length < 3) {
+        pushFrom(shuffleCopy(VOCAB.filter(v => normPos(v.pos) === tPos)), true);
+      }
+      if (distractors.length < 3) {
+        pushFrom(shuffleCopy(VOCAB), true);
+      }
+      if (distractors.length < 3) {
+        pushFrom(shuffleCopy(VOCAB), false);
+      }
+      return distractors;
+    }
+
     function nextQuizQuestion() {
       if (state.quizNextLockTimer) {
         clearTimeout(state.quizNextLockTimer);
         state.quizNextLockTimer = null;
       }
       state.quizNextLocked = false;
+      state.quizFamilyOpen = false;
+      state.quizMemoEditing = false;
 
       // If viewing an earlier question in history, step forward instead of creating a new one
       if (state.quizIdx >= 0 && state.quizIdx < state.quizHistory.length - 1) {
@@ -1606,10 +2392,52 @@
         return;
       }
 
+      if (state.quizSprintIds && state.quizSprintIds.length > 0) {
+        const remainingIds = state.quizSprintIds.filter(id => !state.quizSprintCleared[id]);
+        if (remainingIds.length === 0) {
+          state.quizSprintDone = true;
+          state.quizCurrent = null;
+          renderQuiz();
+          return;
+        }
+      }
+
+      state.quizStep++;
+      const recentSet = new Set(state.quizRecentIds.slice(-3));
+
       let filtered = getFilteredList();
       let fallbackMsg = '';
+      let isRetry = false;
+      let retryLabel = '';
+      let qMode = state.quizMode;
+      let forcedTarget = null;
 
-      if (state.quizWrongOnly) {
+      // 1) Check quiz sprint remaining items & boomerang queue
+      if (state.quizSprintIds && state.quizSprintIds.length > 0) {
+        const remSet = new Set(state.quizSprintIds.filter(id => !state.quizSprintCleared[id]));
+        const dueIdx = state.quizRetryQueue.findIndex(r => r.dueAt <= state.quizStep && remSet.has(r.id));
+        if (dueIdx >= 0) {
+          const entry = state.quizRetryQueue.splice(dueIdx, 1)[0];
+          const item = VOCAB_BY_ID.get(entry.id);
+          if (item) {
+            forcedTarget = item;
+            qMode = entry.mode || state.quizMode;
+            isRetry = true;
+            retryLabel = entry.label || '🔁 回馬槍複考';
+          }
+        }
+        if (!forcedTarget) {
+          const sprintPool = state.quizSprintIds
+            .filter(id => remSet.has(id))
+            .map(id => VOCAB_BY_ID.get(id))
+            .filter(Boolean);
+          const avoidLast = (state.quizCurrent && sprintPool.length > 1)
+            ? new Set([state.quizCurrent.target.id])
+            : new Set();
+          forcedTarget = pickWeightedQuizCandidate(sprintPool, avoidLast);
+        }
+        filtered = state.quizSprintIds.map(id => VOCAB_BY_ID.get(id)).filter(Boolean);
+      } else if (state.quizWrongOnly) {
         const wrongSet = new Set(state.quizWrongIds);
         const wrongItems = VOCAB.filter(v => wrongSet.has(v.id));
         if (wrongItems.length > 0) {
@@ -1618,9 +2446,64 @@
         } else {
           state.quizWrongOnly = false;
         }
+      } else {
+        // Check automatic boomerang retry queue within active category scope
+        state.quizRetryQueue = state.quizRetryQueue.filter(r => VOCAB_BY_ID.has(r.id));
+        const dueIdx = state.quizRetryQueue.findIndex(r => {
+          if (r.dueAt > state.quizStep) return false;
+          const it = VOCAB_BY_ID.get(r.id);
+          if (!it) return false;
+          if (state.cats.length > 0 && !state.cats.some(c => itemMatchesCat(it, c))) return false;
+          return true;
+        });
+        if (dueIdx >= 0) {
+          const entry = state.quizRetryQueue.splice(dueIdx, 1)[0];
+          const item = VOCAB_BY_ID.get(entry.id);
+          if (item) {
+            forcedTarget = item;
+            qMode = entry.mode || state.quizMode;
+            isRetry = true;
+            retryLabel = entry.label || '🔁 回馬槍複考';
+          }
+        }
       }
 
-      if (state.quizMode === 'cloze') {
+      const catScopePool = (!state.quizWrongOnly && state.cats.length > 0)
+        ? VOCAB.filter(v => state.cats.some(c => itemMatchesCat(v, c)))
+        : VOCAB;
+
+      if (forcedTarget) {
+        let cloze = null;
+        if (qMode === 'cloze') {
+          cloze = getClozeCached(forcedTarget);
+          if (!cloze) qMode = 'en2zh';
+        }
+        const distractors = buildQuizDistractors(forcedTarget, qMode, catScopePool.length >= 4 ? catScopePool : VOCAB);
+        const options = shuffleCopy([forcedTarget, ...distractors]);
+        const qObj = {
+          target: forcedTarget,
+          options,
+          cloze,
+          poolSize: filtered.length,
+          mode: qMode,
+          chosenId: null,
+          isRight: null,
+          fallbackMsg,
+          isRetry,
+          retryLabel
+        };
+        state.quizRecentIds.push(forcedTarget.id);
+        if (state.quizRecentIds.length > 12) state.quizRecentIds.shift();
+        state.quizHistory.push(qObj);
+        if (state.quizHistory.length > 50) state.quizHistory.shift();
+        state.quizIdx = state.quizHistory.length - 1;
+        state.quizCurrent = qObj;
+        state.quizAnswered = false;
+        renderQuiz();
+        return;
+      }
+
+      if (qMode === 'cloze') {
         let clozePool = [];
         for (const item of filtered) {
           const c = getClozeCached(item);
@@ -1647,38 +2530,29 @@
         }
         if (clozePool.length === 0) {
           state.quizMode = 'en2zh';
+          qMode = 'en2zh';
           showToast('目前尚無可用例句，切換回英→中測驗');
         } else {
-          const pick = clozePool[Math.floor(Math.random() * clozePool.length)];
+          const clozeMap = new Map(clozePool.map(p => [p.item.id, p]));
+          const pickedItem = pickWeightedQuizCandidate(clozePool.map(p => p.item), recentSet) || clozePool[0].item;
+          const pick = clozeMap.get(pickedItem.id) || clozePool[0];
           const target = pick.item;
-          const tPos = normPos(target.pos);
-          const catScopePool = (!state.quizWrongOnly && state.cats.length > 0)
-            ? VOCAB.filter(v => state.cats.some(c => itemMatchesCat(v, c)))
-            : VOCAB;
-          const distractors = [];
-          const used = new Set([target.id, target.word.toLowerCase()]);
-          const fillDistractors = (pool) => {
-            if (distractors.length >= 3 || !pool.length) return;
-            const cands = pool.filter(v => !used.has(v.id) && !used.has(v.word.toLowerCase()));
-            for (let i = cands.length - 1; i > 0; i--) {
-              const j = Math.floor(Math.random() * (i + 1));
-              [cands[i], cands[j]] = [cands[j], cands[i]];
-            }
-            for (const cand of cands) {
-              if (distractors.length >= 3) break;
-              const k = cand.word.toLowerCase();
-              if (!used.has(cand.id) && !used.has(k)) {
-                used.add(cand.id);
-                used.add(k);
-                distractors.push(cand);
-              }
-            }
+          const distractors = buildQuizDistractors(target, 'cloze', catScopePool.length >= 4 ? catScopePool : VOCAB);
+          const options = shuffleCopy([target, ...distractors]);
+          const qObj = {
+            target,
+            options,
+            cloze: pick.cloze,
+            poolSize: clozePool.length,
+            mode: 'cloze',
+            chosenId: null,
+            isRight: null,
+            fallbackMsg,
+            isRetry: false,
+            retryLabel: ''
           };
-          fillDistractors(catScopePool.filter(v => normPos(v.pos) === tPos));
-          fillDistractors(VOCAB.filter(v => normPos(v.pos) === tPos));
-          fillDistractors(VOCAB);
-          const options = [target, ...distractors].sort(() => Math.random() - 0.5);
-          const qObj = { target, options, cloze: pick.cloze, poolSize: clozePool.length, mode: 'cloze', chosenId: null, isRight: null, fallbackMsg };
+          state.quizRecentIds.push(target.id);
+          if (state.quizRecentIds.length > 12) state.quizRecentIds.shift();
           state.quizHistory.push(qObj);
           if (state.quizHistory.length > 50) state.quizHistory.shift();
           state.quizIdx = state.quizHistory.length - 1;
@@ -1690,28 +2564,32 @@
       }
 
       let pool = filtered;
-      if (pool.length < 4) pool = VOCAB;
-      const target = pool[Math.floor(Math.random() * pool.length)];
-      const distractors = [];
-      const used = new Set([target.id]);
-      let guard = 0;
-      while (distractors.length < 3 && guard < 200) {
-        guard++;
-        const cand = pool[Math.floor(Math.random() * pool.length)];
-        if (!used.has(cand.id) && cand.zh !== target.zh) {
-          used.add(cand.id);
-          distractors.push(cand);
-        }
+      if (!pool.length) {
+        pool = catScopePool.length ? catScopePool : VOCAB;
+        fallbackMsg = '目前狀態篩選下沒有題目，已改從所選專欄出題';
       }
-      while (distractors.length < 3) {
-        const cand = VOCAB[Math.floor(Math.random() * VOCAB.length)];
-        if (!used.has(cand.id)) {
-          used.add(cand.id);
-          distractors.push(cand);
-        }
+      if (pool.length < 4 && catScopePool.length >= 4) {
+        pool = catScopePool;
+      } else if (pool.length < 4) {
+        pool = VOCAB;
       }
-      const options = [target, ...distractors].sort(() => Math.random() - 0.5);
-      const qObj = { target, options, cloze: null, poolSize: pool.length, mode: state.quizMode, chosenId: null, isRight: null, fallbackMsg };
+      const target = pickWeightedQuizCandidate(pool, recentSet) || pool[0];
+      const distractors = buildQuizDistractors(target, qMode, pool.length >= 4 ? pool : VOCAB);
+      const options = shuffleCopy([target, ...distractors]);
+      const qObj = {
+        target,
+        options,
+        cloze: null,
+        poolSize: pool.length,
+        mode: qMode,
+        chosenId: null,
+        isRight: null,
+        fallbackMsg,
+        isRetry: false,
+        retryLabel: ''
+      };
+      state.quizRecentIds.push(target.id);
+      if (state.quizRecentIds.length > 12) state.quizRecentIds.shift();
       state.quizHistory.push(qObj);
       if (state.quizHistory.length > 50) state.quizHistory.shift();
       state.quizIdx = state.quizHistory.length - 1;
@@ -1727,6 +2605,8 @@
         state.quizNextLockTimer = null;
       }
       state.quizNextLocked = false;
+      state.quizFamilyOpen = false;
+      state.quizMemoEditing = false;
       state.quizIdx--;
       state.quizCurrent = state.quizHistory[state.quizIdx];
       state.quizAnswered = state.quizCurrent.chosenId !== null;
@@ -1826,18 +2706,79 @@
     function renderQuiz() {
       renderQuizModeButtons();
       renderQuizScope();
+
+      const hardBtn = document.getElementById('btn-quiz-hard-distractors');
+      if (hardBtn) {
+        hardBtn.setAttribute('aria-pressed', String(state.hardDistractors));
+        hardBtn.textContent = state.hardDistractors ? '🎯 易混干擾：開' : '🎯 易混干擾：關';
+        hardBtn.className = 'px-2.5 py-1 rounded-full font-medium transition ' +
+          (state.hardDistractors ? 'accent-bg shadow-sm' : 'surface-2 text-muted hover:opacity-85');
+      }
+
+      const sprintBar = document.getElementById('quiz-sprint-bar');
+      const sprintText = document.getElementById('quiz-sprint-text');
+      const sprintDoneEl = document.getElementById('quiz-sprint-done');
+      const activeArea = document.getElementById('quiz-active-area');
+      const isSprint = !!(state.quizSprintIds && state.quizSprintIds.length > 0);
+
+      if (isSprint) {
+        const clearedCnt = state.quizSprintIds.filter(id => state.quizSprintCleared[id]).length;
+        sprintBar.classList.remove('hidden');
+        sprintText.textContent = `🎯 10 題專攻驗收：已過關 ${clearedCnt} / ${state.quizSprintIds.length}`;
+      } else {
+        sprintBar.classList.add('hidden');
+      }
+
+      const retryBadge = document.getElementById('quiz-retry-badge');
+      const pendingRetryIds = new Set(state.quizRetryQueue.map(r => r.id));
+      if (pendingRetryIds.size > 0) {
+        retryBadge.textContent = `🔁 待回馬槍 ${pendingRetryIds.size} 題`;
+        retryBadge.classList.remove('hidden');
+      } else {
+        retryBadge.classList.add('hidden');
+      }
+
+      document.getElementById('quiz-streak').textContent = `🔥 連對 ${state.quizStreak} 題`;
+      document.getElementById('quiz-score').textContent = `答對 ${state.quizCorrect} / ${state.quizTotal}`;
+
+      if (isSprint && state.quizSprintDone) {
+        sprintDoneEl.classList.remove('hidden');
+        activeArea.classList.add('hidden');
+        document.getElementById('quiz-wrong-bar').classList.add('hidden');
+        document.getElementById('deck-counter').textContent = `專攻驗收 ${state.quizSprintIds.length} / ${state.quizSprintIds.length}`;
+        return;
+      }
+
+      sprintDoneEl.classList.add('hidden');
+      activeArea.classList.remove('hidden');
+
       if (!state.quizCurrent) {
         nextQuizQuestion();
         return;
       }
       const qObj = state.quizCurrent;
-      const { target, options, cloze, poolSize, mode, chosenId, isRight, fallbackMsg } = qObj;
+      const { target, options, cloze, poolSize, mode, chosenId, isRight, fallbackMsg, isRetry, retryLabel } = qObj;
       const answered = chosenId !== null;
       const isViewingHistory = state.quizIdx < state.quizHistory.length - 1;
+
+      const srsPill = document.getElementById('quiz-srs-pill');
+      const srsInfo = getSrs(target.id);
+      if (srsInfo.w > 0 || srsInfo.s > 0) {
+        const parts = [];
+        if (srsInfo.w > 0) parts.push(`💀 錯 ${srsInfo.w} 次`);
+        if (srsInfo.s > 0 && progress[target.id] === 'review') parts.push(`連對 ${srsInfo.s}/2`);
+        srsPill.textContent = parts.join(' · ');
+        srsPill.classList.toggle('hidden', parts.length === 0);
+      } else {
+        srsPill.classList.add('hidden');
+      }
 
       const notice = document.getElementById('quiz-fallback-notice');
       if (isViewingHistory) {
         notice.textContent = `正在回看第 ${state.quizIdx + 1} / ${state.quizHistory.length} 題`;
+        notice.classList.remove('hidden');
+      } else if (isRetry) {
+        notice.textContent = retryLabel || '🔁 回馬槍複考（剛才這題錯了，換題型再考一次！）';
         notice.classList.remove('hidden');
       } else if (fallbackMsg) {
         notice.textContent = fallbackMsg;
@@ -1846,11 +2787,9 @@
         notice.classList.add('hidden');
       }
 
-      document.getElementById('deck-counter').textContent = mode === 'cloze'
-        ? `克漏字題庫 ${poolSize} 筆`
-        : `題庫 ${Math.max(poolSize, 4)} 筆`;
-      document.getElementById('quiz-streak').textContent = `🔥 連對 ${state.quizStreak} 題`;
-      document.getElementById('quiz-score').textContent = `答對 ${state.quizCorrect} / ${state.quizTotal}`;
+      document.getElementById('deck-counter').textContent = isSprint
+        ? `驗收進度 ${Object.keys(state.quizSprintCleared).length} / ${state.quizSprintIds.length}`
+        : (mode === 'cloze' ? `克漏字題庫 ${poolSize} 筆` : `題庫 ${Math.max(poolSize, 4)} 筆`);
 
       document.getElementById('quiz-cat').textContent = `${target.cat} · ${target.pages}`;
       const promptEl = document.getElementById('quiz-prompt');
@@ -1904,13 +2843,34 @@
         if (isRight) {
           fbTitle = `答對了！${target.word} ＝ ${target.zh}`;
         } else if (curStatus === 'known') {
-          fbTitle = `答錯了（已改為熟悉）：${target.word} ＝ ${target.zh}`;
+          fbTitle = `答錯了（已改為熟練）：${target.word} ＝ ${target.zh}`;
         } else if (curStatus === 'review') {
-          fbTitle = `答錯了（已標記還沒熟悉）：${target.word} ＝ ${target.zh}`;
+          fbTitle = `答錯了（已標記未熟練）：${target.word} ＝ ${target.zh}`;
         } else {
           fbTitle = `答錯了：${target.word} ＝ ${target.zh}`;
         }
         document.getElementById('quiz-fb-title').textContent = fbTitle;
+
+        const srsHintEl = document.getElementById('quiz-fb-srs-hint');
+        if (qObj.srsHintText) {
+          srsHintEl.textContent = qObj.srsHintText;
+          srsHintEl.classList.remove('hidden');
+        } else {
+          srsHintEl.classList.add('hidden');
+        }
+
+        const compareEl = document.getElementById('quiz-fb-compare');
+        const chosenOpt = options.find(o => o.id === chosenId);
+        if (!isRight && chosenOpt && chosenOpt.id !== target.id) {
+          compareEl.innerHTML =
+            `<div class="font-bold" style="color: var(--bad);">⚡ 易混對照（別搞錯了）</div>` +
+            `<div class="leading-snug"><span class="font-semibold" style="color: var(--bad);">✗ 你選的：</span><span class="font-bold">${escapeHtml(chosenOpt.word)}</span> <span class="text-muted">(${escapeHtml(chosenOpt.pos)})</span> ${escapeHtml(chosenOpt.zh)}</div>` +
+            `<div class="leading-snug"><span class="font-semibold" style="color: var(--good);">✓ 正解：</span><span class="font-bold">${escapeHtml(target.word)}</span> <span class="text-muted">(${escapeHtml(target.pos)})</span> ${escapeHtml(target.zh)}</div>`;
+          compareEl.classList.remove('hidden');
+        } else {
+          compareEl.classList.add('hidden');
+        }
+
         const fbEx = document.getElementById('quiz-fb-ex');
         if (target.ex && mode !== 'cloze') {
           fbEx.textContent = `例句：${target.ex}`;
@@ -1920,18 +2880,43 @@
         }
         document.getElementById('quiz-fb-note').textContent = target.note || '';
 
+        const memo = (srsInfo.memo || '').trim();
+        const memoTextEl = document.getElementById('quiz-fb-memo-text');
+        if (memo) {
+          memoTextEl.textContent = `✏️ 小抄：${memo}`;
+          memoTextEl.classList.remove('text-muted');
+        } else {
+          memoTextEl.textContent = '尚未填寫記憶小抄（可寫諧音或易混差別）';
+          memoTextEl.classList.add('text-muted');
+        }
+        document.getElementById('quiz-memo-editor').classList.toggle('hidden', !state.quizMemoEditing);
+
+        const famWrap = document.getElementById('quiz-fb-family-wrap');
+        const sim = getSimilarItems(target, 8);
+        if (sim && sim.items.length > 0) {
+          famWrap.classList.remove('hidden');
+          document.getElementById('quiz-family-title').textContent = `👀 同家族比一比（${sim.label} · ${sim.items.length} 個）`;
+          document.getElementById('quiz-family-chev').textContent = state.quizFamilyOpen ? '收合 ▴' : '展開 ▾';
+          document.getElementById('btn-quiz-family-toggle').setAttribute('aria-expanded', String(state.quizFamilyOpen));
+          const famList = document.getElementById('quiz-fb-family-list');
+          famList.classList.toggle('hidden', !state.quizFamilyOpen);
+          if (state.quizFamilyOpen) famList.innerHTML = renderFamilyListHtml(sim.items);
+        } else {
+          famWrap.classList.add('hidden');
+        }
+
         const qReviewBtn = document.getElementById('btn-quiz-review');
         const qKnownBtn = document.getElementById('btn-quiz-known');
         const isReview = curStatus === 'review';
         const isKnown = curStatus === 'known';
 
-        qReviewBtn.textContent = isReview ? '🔁 已標記還沒熟悉' : '🔁 還沒熟悉';
+        qReviewBtn.textContent = isReview ? '🔁 已標記未熟練' : '🔁 未熟練';
         qReviewBtn.setAttribute('aria-pressed', String(isReview));
         qReviewBtn.style.backgroundColor = isReview ? 'var(--warn-bg)' : 'var(--surface)';
         qReviewBtn.style.color = isReview ? 'var(--warn)' : 'var(--text)';
         qReviewBtn.style.border = isReview ? '1.5px solid var(--warn)' : '1px solid var(--border)';
 
-        qKnownBtn.textContent = isKnown ? '✓ 已標記熟悉' : '✓ 熟悉';
+        qKnownBtn.textContent = isKnown ? '✓ 已標記熟練' : '✓ 熟練';
         qKnownBtn.setAttribute('aria-pressed', String(isKnown));
         qKnownBtn.style.backgroundColor = 'var(--surface)';
         qKnownBtn.style.color = isKnown ? 'var(--good)' : 'var(--text)';
@@ -1948,7 +2933,7 @@
       const wrongBar = document.getElementById('quiz-wrong-bar');
       const wrongCountEl = document.getElementById('quiz-wrong-count');
       const wrongOnlyBtn = document.getElementById('btn-quiz-wrong-only');
-      if (state.quizWrongIds.length > 0 || state.quizWrongOnly) {
+      if (!isSprint && (state.quizWrongIds.length > 0 || state.quizWrongOnly)) {
         wrongBar.classList.remove('hidden');
         wrongCountEl.textContent = `本次錯題待重考：${state.quizWrongIds.length} 題`;
         wrongOnlyBtn.textContent = state.quizWrongOnly ? '✕ 結束錯題重考' : '🔥 重考本次錯題';
@@ -1968,7 +2953,7 @@
       nextBtn.classList.toggle('hidden', !canNext);
       if (state.quizNextLocked) {
         nextBtn.disabled = true;
-        nextBtn.textContent = '先看解析...';
+        nextBtn.textContent = '先看對照...';
         nextBtn.style.opacity = '0.55';
       } else {
         nextBtn.disabled = false;
@@ -1987,9 +2972,29 @@
       const isRight = chosenId === qObj.target.id;
       qObj.chosenId = chosenId;
       qObj.isRight = isRight;
+
       if (isRight) {
         state.quizCorrect++;
         state.quizStreak++;
+        const prevStatus = progress[qObj.target.id];
+        const res = recordPass(qObj.target.id, { manual: false });
+
+        if (state.quizSprintIds && state.quizSprintIds.length > 0) {
+          state.quizSprintCleared[qObj.target.id] = true;
+          const allCleared = state.quizSprintIds.every(id => state.quizSprintCleared[id]);
+          if (allCleared) showToast('🏆 10 題專攻驗收全部過關！');
+        }
+
+        if (res.graduated) {
+          qObj.srsHintText = `🎉 連對 ${res.streak} 次，已自動升級「熟練」（${res.days} 天後提醒複習）`;
+        } else if (prevStatus === 'review') {
+          qObj.srsHintText = `👍 連對 ${res.streak} / 2 次，再對 1 次自動升級「熟練」`;
+        } else if (qObj.isRetry) {
+          qObj.srsHintText = '🎯 回馬槍成功！繼續保持';
+        } else {
+          qObj.srsHintText = '';
+        }
+
         if (state.quizWrongOnly) {
           state.quizWrongIds = state.quizWrongIds.filter(id => id !== qObj.target.id);
           if (state.quizWrongIds.length === 0) {
@@ -1997,15 +3002,47 @@
             showToast('🎉 本次錯題已全部重刷完成！');
           }
         }
+        renderHeaderStats();
+        renderCategoryPills();
+        renderStatusButtons();
       } else {
         state.quizStreak = 0;
         if (!state.quizWrongIds.includes(qObj.target.id)) {
           state.quizWrongIds.push(qObj.target.id);
         }
-        progress[qObj.target.id] = 'review';
-        saveProgress();
+        recordLapse(qObj.target.id, chosenId);
+        if (state.quizSprintIds && state.quizSprintIds.length > 0) {
+          delete state.quizSprintCleared[qObj.target.id];
+        }
+
+        // Schedule boomerang re-tests (+3 switched mode, +8 original mode)
+        state.quizRetryQueue = state.quizRetryQueue.filter(r => r.id !== qObj.target.id);
+        const hasCloze = !!getClozeCached(qObj.target);
+        let altMode = 'en2zh';
+        if (qObj.mode === 'cloze') altMode = 'zh2en';
+        else if (qObj.mode === 'en2zh') altMode = hasCloze ? 'cloze' : 'zh2en';
+        else altMode = hasCloze ? 'cloze' : 'en2zh';
+
+        state.quizRetryQueue.push({
+          id: qObj.target.id,
+          dueAt: state.quizStep + 3,
+          mode: altMode,
+          label: '🔁 回馬槍複考（3題前答錯，換題型再測）'
+        });
+        if (!(state.quizSprintIds && state.quizSprintIds.length > 0)) {
+          state.quizRetryQueue.push({
+            id: qObj.target.id,
+            dueAt: state.quizStep + 8,
+            mode: qObj.mode,
+            label: '🔁 二度回馬槍鞏固（確認真的記住了）'
+          });
+        }
+        qObj.srsHintText = '🔁 已設為未熟練，系統將在 3 題後自動回馬槍複考';
+
         renderHeaderStats();
         renderCategoryPills();
+        renderStatusButtons();
+
         state.quizNextLocked = true;
         if (state.quizNextLockTimer) clearTimeout(state.quizNextLockTimer);
         state.quizNextLockTimer = setTimeout(() => {
@@ -2039,7 +3076,7 @@
 
     document.getElementById('tab-cards').addEventListener('click', () => {
       state.mode = 'cards';
-      rebuildDeck();
+      if (!state.sprintActive) rebuildDeck();
       renderAll();
     });
     document.getElementById('tab-list').addEventListener('click', () => {
@@ -2049,8 +3086,10 @@
     });
     document.getElementById('tab-quiz').addEventListener('click', () => {
       state.mode = 'quiz';
-      state.quizIdx = state.quizHistory.length - 1;
-      state.quizCurrent = null;
+      if (!state.quizSprintIds) {
+        state.quizIdx = state.quizHistory.length - 1;
+        state.quizCurrent = null;
+      }
       renderAll();
     });
 
@@ -2065,6 +3104,10 @@
         if (idx >= 0) state.cats.splice(idx, 1);
         else state.cats.push(c);
       }
+      state.sprintActive = false;
+      state.sprintDone = false;
+      state.quizSprintIds = null;
+      state.quizSprintDone = false;
       state.listLimit = 60;
       rebuildDeck();
       resetQuizForFilterChange();
@@ -2075,6 +3118,10 @@
       const comboBtn = e.target.closest('[data-action="select-all-phrases"]');
       if (comboBtn) {
         state.cats = ['⭐ 常考高頻片語', '片語與慣用語'].filter(c => CATEGORIES.includes(c));
+        state.sprintActive = false;
+        state.sprintDone = false;
+        state.quizSprintIds = null;
+        state.quizSprintDone = false;
         state.listLimit = 60;
         rebuildDeck();
         resetQuizForFilterChange();
@@ -2084,6 +3131,10 @@
       const clearBtn = e.target.closest('[data-action="clear-cats"]');
       if (clearBtn) {
         state.cats = [];
+        state.sprintActive = false;
+        state.sprintDone = false;
+        state.quizSprintIds = null;
+        state.quizSprintDone = false;
         state.listLimit = 60;
         rebuildDeck();
         resetQuizForFilterChange();
@@ -2094,6 +3145,10 @@
       if (!rmBtn) return;
       const c = rmBtn.dataset.removeCat;
       state.cats = state.cats.filter(x => x !== c);
+      state.sprintActive = false;
+      state.sprintDone = false;
+      state.quizSprintIds = null;
+      state.quizSprintDone = false;
       state.listLimit = 60;
       rebuildDeck();
       resetQuizForFilterChange();
@@ -2103,6 +3158,10 @@
     document.querySelectorAll('.status-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         state.status = btn.dataset.status;
+        state.sprintActive = false;
+        state.sprintDone = false;
+        state.quizSprintIds = null;
+        state.quizSprintDone = false;
         state.listLimit = 60;
         rebuildDeck();
         resetQuizForFilterChange();
@@ -2110,15 +3169,151 @@
       });
     });
 
-    document.getElementById('flashcard-area').addEventListener('click', (e) => {
-      if (e.target.closest('#btn-speak') || e.target.closest('#btn-star') || e.target.closest('#btn-speech-rate') || e.target.closest('#btn-speak-ex')) return;
-      state.flipped = !state.flipped;
+    // Card Toolbar & Sprint Controls
+    document.querySelectorAll('.card-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.cardMode = btn.dataset.cmode;
+        userPrefs.cardMode = state.cardMode;
+        savePrefs();
+        state.flipped = false;
+        state.cardFamilyOpen = false;
+        state.cardMemoEditing = false;
+        renderCard();
+        maybeAutoSpeak(getCurrentCardItem(), 'front');
+      });
+    });
+
+    document.getElementById('btn-card-sprint').addEventListener('click', () => {
+      if (state.sprintActive) {
+        state.sprintActive = false;
+        state.sprintDone = false;
+        rebuildDeck();
+        renderAll();
+        showToast('已切回一般瀏覽模式');
+      } else {
+        if (startCardSprint(false)) {
+          renderAll();
+          showToast(`🎯 已鎖定 ${state.sprintBatchIds.length} 張專攻，全部過關可立即測驗！`);
+          maybeAutoSpeak(getCurrentCardItem(), 'front');
+        }
+      }
+    });
+
+    document.getElementById('btn-card-autospeak').addEventListener('click', () => {
+      state.autoSpeak = !state.autoSpeak;
+      userPrefs.autoSpeak = state.autoSpeak;
+      savePrefs();
       renderCard();
+      showToast(state.autoSpeak ? '🔊 已開啟自動唸發音' : '🔇 已關閉自動唸發音');
+      if (state.autoSpeak) {
+        const cur = getCurrentCardItem();
+        if (cur && (state.cardMode === 'en2zh' || state.flipped)) speakWord(cur.word);
+      }
+    });
+
+    document.getElementById('btn-sprint-new').addEventListener('click', () => {
+      if (startCardSprint(true)) {
+        renderAll();
+        showToast(`🔀 已切換新一組 ${state.sprintBatchIds.length} 張`);
+        maybeAutoSpeak(getCurrentCardItem(), 'front');
+      }
+    });
+
+    function exitCardSprint() {
+      state.sprintActive = false;
+      state.sprintDone = false;
+      rebuildDeck();
+      renderAll();
+    }
+
+    document.getElementById('btn-sprint-exit').addEventListener('click', exitCardSprint);
+    document.getElementById('btn-sprint-done-exit').addEventListener('click', exitCardSprint);
+
+    document.getElementById('btn-sprint-next-batch').addEventListener('click', () => {
+      if (startCardSprint(true)) {
+        renderAll();
+        maybeAutoSpeak(getCurrentCardItem(), 'front');
+      } else {
+        exitCardSprint();
+      }
+    });
+
+    document.getElementById('btn-sprint-to-quiz').addEventListener('click', () => {
+      if (!state.sprintBatchIds.length) return;
+      state.mode = 'quiz';
+      state.quizMode = 'cloze';
+      state.quizSprintIds = [...state.sprintBatchIds];
+      state.quizSprintCleared = {};
+      state.quizSprintDone = false;
+      state.quizRetryQueue = [];
+      state.quizWrongOnly = false;
+      state.quizIdx = state.quizHistory.length - 1;
+      state.quizCurrent = null;
+      renderAll();
+    });
+
+    document.getElementById('flashcard-area').addEventListener('click', (e) => {
+      if (e.target.closest('button, input, textarea, #card-front-hint-wrap, #card-family-wrap, #card-memo-wrap')) return;
+      state.flipped = !state.flipped;
+      state.cardFamilyOpen = false;
+      state.cardMemoEditing = false;
+      renderCard();
+      if (state.flipped) maybeAutoSpeak(getCurrentCardItem(), 'flip');
+    });
+
+    document.getElementById('btn-card-hint').addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('card-front-hint-text').classList.toggle('hidden');
+    });
+
+    document.getElementById('btn-card-memo-edit').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const item = getCurrentCardItem();
+      if (!item) return;
+      state.cardMemoEditing = !state.cardMemoEditing;
+      renderCard();
+      if (state.cardMemoEditing) {
+        const inp = document.getElementById('card-memo-input');
+        inp.value = getSrs(item.id).memo || '';
+        inp.focus();
+      }
+    });
+
+    function saveCardMemo() {
+      const item = getCurrentCardItem();
+      if (!item) return;
+      const val = document.getElementById('card-memo-input').value;
+      setItemMemo(item.id, val);
+      state.cardMemoEditing = false;
+      renderCard();
+      showToast(val.trim() ? '✏️ 已儲存記憶小抄' : '已清除記憶小抄');
+    }
+
+    document.getElementById('btn-card-memo-save').addEventListener('click', (e) => {
+      e.stopPropagation();
+      saveCardMemo();
+    });
+    document.getElementById('card-memo-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveCardMemo();
+      }
+    });
+
+    document.getElementById('btn-card-family-toggle').addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.cardFamilyOpen = !state.cardFamilyOpen;
+      renderCard();
+    });
+    document.getElementById('card-family-list').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const speakBtn = e.target.closest('.family-speak');
+      if (speakBtn) speakWord(speakBtn.dataset.word);
     });
 
     document.getElementById('btn-speak').addEventListener('click', (e) => {
       e.stopPropagation();
-      const item = state.deck[state.cardIdx];
+      const item = getCurrentCardItem();
       if (item) speakWord(item.word);
     });
 
@@ -2132,13 +3327,13 @@
 
     document.getElementById('btn-speak-ex').addEventListener('click', (e) => {
       e.stopPropagation();
-      const item = state.deck[state.cardIdx];
+      const item = getCurrentCardItem();
       if (item && item.ex) speakWord(item.ex);
     });
 
     document.getElementById('btn-star').addEventListener('click', (e) => {
       e.stopPropagation();
-      const item = state.deck[state.cardIdx];
+      const item = getCurrentCardItem();
       if (!item) return;
       if (starred[item.id]) {
         delete starred[item.id];
@@ -2153,23 +3348,64 @@
     });
 
     function goNextCard() {
+      if (state.sprintActive) {
+        if (state.sprintQueue.length > 1) {
+          state.sprintQueue.push(state.sprintQueue.shift());
+        }
+        state.flipped = false;
+        state.cardFamilyOpen = false;
+        state.cardMemoEditing = false;
+        renderCard();
+        maybeAutoSpeak(getCurrentCardItem(), 'front');
+        return;
+      }
       if (!state.deck.length) return;
       state.cardIdx = (state.cardIdx + 1) % state.deck.length;
       state.flipped = false;
+      state.cardFamilyOpen = false;
+      state.cardMemoEditing = false;
       renderCard();
+      maybeAutoSpeak(getCurrentCardItem(), 'front');
     }
 
     function goPrevCard() {
+      if (state.sprintActive) {
+        if (state.sprintQueue.length > 1) {
+          state.sprintQueue.unshift(state.sprintQueue.pop());
+        }
+        state.flipped = false;
+        state.cardFamilyOpen = false;
+        state.cardMemoEditing = false;
+        renderCard();
+        maybeAutoSpeak(getCurrentCardItem(), 'front');
+        return;
+      }
       if (!state.deck.length) return;
       state.cardIdx = (state.cardIdx - 1 + state.deck.length) % state.deck.length;
       state.flipped = false;
+      state.cardFamilyOpen = false;
+      state.cardMemoEditing = false;
       renderCard();
+      maybeAutoSpeak(getCurrentCardItem(), 'front');
     }
 
     document.getElementById('btn-next').addEventListener('click', goNextCard);
     document.getElementById('btn-prev').addEventListener('click', goPrevCard);
 
     document.getElementById('btn-shuffle').addEventListener('click', () => {
+      if (state.sprintActive) {
+        if (state.sprintQueue.length < 2) return;
+        for (let i = state.sprintQueue.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [state.sprintQueue[i], state.sprintQueue[j]] = [state.sprintQueue[j], state.sprintQueue[i]];
+        }
+        state.flipped = false;
+        state.cardFamilyOpen = false;
+        state.cardMemoEditing = false;
+        renderCard();
+        showToast('已打亂本組順序');
+        return;
+      }
       if (state.deck.length < 2) return;
       for (let i = state.deck.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -2177,49 +3413,124 @@
       }
       state.cardIdx = 0;
       state.flipped = false;
+      state.cardFamilyOpen = false;
+      state.cardMemoEditing = false;
       renderCard();
       showToast('已隨機打亂順序');
     });
 
     document.getElementById('btn-mark-known').addEventListener('click', () => {
-      const item = state.deck[state.cardIdx];
+      const item = getCurrentCardItem();
       if (!item) return;
-      progress[item.id] = 'known';
-      saveProgress();
-      showToast(`已熟記：${item.word}`);
-      if (state.status === 'unlearned' || state.status === 'review') {
-        state.deck.splice(state.cardIdx, 1);
-        if (state.cardIdx >= state.deck.length) state.cardIdx = 0;
-        state.flipped = false;
-      } else {
-        state.cardIdx = (state.cardIdx + 1) % state.deck.length;
-        state.flipped = false;
+      state.flipped = false;
+      state.cardFamilyOpen = false;
+      state.cardMemoEditing = false;
+
+      if (state.sprintActive) {
+        state.sprintQueue.shift();
+        if (state.sprintNeedsDouble[item.id]) {
+          delete state.sprintNeedsDouble[item.id];
+          const reinsertIdx = Math.min(4, state.sprintQueue.length);
+          state.sprintQueue.splice(reinsertIdx, 0, item.id);
+          showToast(`👍 快記住了！後面再確認 1 次：${item.word}`);
+        } else {
+          state.sprintCleared[item.id] = true;
+          delete state.cardRecentLapsed[item.id];
+          state.quizRetryQueue = state.quizRetryQueue.filter(r => r.id !== item.id);
+          const res = recordPass(item.id, { manual: true });
+          if (state.sprintQueue.length === 0) {
+            state.sprintDone = true;
+            showToast('🎉 本組 10 張全部過關！');
+          } else {
+            showToast(`✓ 已熟練（${res.days} 天後提醒）：${item.word}`);
+          }
+        }
+        renderAll();
+        if (!state.sprintDone) maybeAutoSpeak(getCurrentCardItem(), 'front');
+        return;
       }
-      renderHeaderStats();
-      renderCard();
+
+      const res = recordPass(item.id, { manual: true });
+      delete state.cardRecentLapsed[item.id];
+      state.quizRetryQueue = state.quizRetryQueue.filter(r => r.id !== item.id);
+      showToast(`✓ 已熟練（${res.days} 天後提醒複習）：${item.word}`);
+
+      if (state.status === 'unlearned' || state.status === 'review' || state.status === 'due' || state.status === 'hard') {
+        for (let i = state.deck.length - 1; i >= 0; i--) {
+          if (state.deck[i].id === item.id) {
+            state.deck.splice(i, 1);
+            if (i < state.cardIdx) state.cardIdx--;
+          }
+        }
+        if (state.cardIdx >= state.deck.length) state.cardIdx = 0;
+      } else {
+        for (let i = state.deck.length - 1; i >= 0; i--) {
+          if (i !== state.cardIdx && state.deck[i].id === item.id) {
+            state.deck.splice(i, 1);
+            if (i < state.cardIdx) state.cardIdx--;
+          }
+        }
+        state.cardIdx = state.deck.length ? (state.cardIdx + 1) % state.deck.length : 0;
+      }
+      renderAll();
+      maybeAutoSpeak(getCurrentCardItem(), 'front');
     });
 
     document.getElementById('btn-mark-review').addEventListener('click', () => {
-      const item = state.deck[state.cardIdx];
+      const item = getCurrentCardItem();
       if (!item) return;
-      progress[item.id] = 'review';
-      saveProgress();
-      showToast(`加入待重刷：${item.word}`);
-      if (state.status === 'known') {
-        state.deck.splice(state.cardIdx, 1);
-        if (state.cardIdx >= state.deck.length) state.cardIdx = 0;
-        state.flipped = false;
-      } else {
-        state.cardIdx = (state.cardIdx + 1) % state.deck.length;
-        state.flipped = false;
+      state.flipped = false;
+      state.cardFamilyOpen = false;
+      state.cardMemoEditing = false;
+
+      recordLapse(item.id);
+      state.cardRecentLapsed[item.id] = true;
+
+      if (state.sprintActive) {
+        state.sprintNeedsDouble[item.id] = true;
+        state.sprintQueue.shift();
+        const reinsertIdx = Math.min(3, state.sprintQueue.length);
+        state.sprintQueue.splice(reinsertIdx, 0, item.id);
+        showToast(`🔁 3 張後再考一次（需連過 2 次）：${item.word}`);
+        renderAll();
+        maybeAutoSpeak(getCurrentCardItem(), 'front');
+        return;
       }
-      renderHeaderStats();
-      renderCard();
+
+      if (state.status === 'known') {
+        for (let i = state.deck.length - 1; i >= 0; i--) {
+          if (state.deck[i].id === item.id) {
+            state.deck.splice(i, 1);
+            if (i < state.cardIdx) state.cardIdx--;
+          }
+        }
+        if (state.cardIdx >= state.deck.length) state.cardIdx = 0;
+        showToast(`已改為未熟練：${item.word}`);
+      } else {
+        for (let i = state.deck.length - 1; i >= 0; i--) {
+          if (i !== state.cardIdx && state.deck[i].id === item.id) {
+            state.deck.splice(i, 1);
+            if (i < state.cardIdx) state.cardIdx--;
+          }
+        }
+        if (state.deck.length >= 3) {
+          const insertAt = Math.min(state.cardIdx + 4, state.deck.length);
+          state.deck.splice(insertAt, 0, item);
+          showToast(`🔁 3 張後再考一次：${item.word}`);
+        } else {
+          showToast(`🔁 已標記未熟練：${item.word}`);
+        }
+        state.cardIdx = (state.cardIdx + 1) % state.deck.length;
+      }
+      renderAll();
+      maybeAutoSpeak(getCurrentCardItem(), 'front');
     });
 
     document.getElementById('btn-reset-filter-cards').addEventListener('click', () => {
       state.cats = [];
       state.status = 'all';
+      state.sprintActive = false;
+      state.sprintDone = false;
       rebuildDeck();
       resetQuizForFilterChange();
       renderAll();
@@ -2243,10 +3554,14 @@
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
       if (state.mode !== 'cards' || document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+      if (state.sprintActive && state.sprintDone) return;
       if (e.code === 'Space') {
         e.preventDefault();
         state.flipped = !state.flipped;
+        state.cardFamilyOpen = false;
+        state.cardMemoEditing = false;
         renderCard();
+        if (state.flipped) maybeAutoSpeak(getCurrentCardItem(), 'flip');
       } else if (e.code === 'ArrowRight') {
         goNextCard();
       } else if (e.code === 'ArrowLeft') {
@@ -2299,18 +3614,23 @@
       if (statusBtn) {
         const id = statusBtn.dataset.id;
         const nextStatus = statusBtn.dataset.status;
-        const targetItem = VOCAB.find(v => v.id === id);
+        const targetItem = VOCAB_BY_ID.get(id);
         const labelWord = targetItem ? targetItem.word : '';
         if (progress[id] === nextStatus) {
           delete progress[id];
+          saveProgress();
           showToast(nextStatus === 'known' ? `已取消熟練標記：${labelWord}` : `已取消未熟練標記：${labelWord}`);
+        } else if (nextStatus === 'known') {
+          const res = recordPass(id, { manual: true });
+          state.quizRetryQueue = state.quizRetryQueue.filter(r => r.id !== id);
+          showToast(`已標記熟練 ✓（${res.days} 天後提醒）：${labelWord}`);
         } else {
-          progress[id] = nextStatus;
-          showToast(nextStatus === 'known' ? `已標記熟練 ✓：${labelWord}` : `已標記未熟練（待重刷）：${labelWord}`);
+          recordLapse(id);
+          showToast(`已標記未熟練（待重刷）：${labelWord}`);
         }
-        saveProgress();
         renderHeaderStats();
         renderCategoryPills();
+        renderStatusButtons();
         renderList();
         return;
       }
@@ -2352,19 +3672,97 @@
       nextQuizQuestion();
     });
 
+    document.getElementById('btn-quiz-hard-distractors').addEventListener('click', () => {
+      state.hardDistractors = !state.hardDistractors;
+      userPrefs.hardDistractors = state.hardDistractors;
+      savePrefs();
+      if (!state.quizAnswered && !state.quizSprintDone) {
+        state.quizCurrent = null;
+        nextQuizQuestion();
+      } else {
+        renderQuiz();
+      }
+      showToast(state.hardDistractors ? '🎯 已開啟易混相似干擾選項' : '已切換為一般隨機選項');
+    });
+
+    document.getElementById('btn-quiz-sprint-exit').addEventListener('click', () => {
+      state.quizSprintIds = null;
+      state.quizSprintDone = false;
+      state.quizCurrent = null;
+      renderAll();
+    });
+
+    document.getElementById('btn-quiz-sprint-next-cards').addEventListener('click', () => {
+      state.quizSprintIds = null;
+      state.quizSprintDone = false;
+      state.mode = 'cards';
+      startCardSprint(true);
+      renderAll();
+    });
+
+    document.getElementById('btn-quiz-sprint-retry').addEventListener('click', () => {
+      state.quizSprintCleared = {};
+      state.quizSprintDone = false;
+      state.quizRetryQueue = [];
+      state.quizCurrent = null;
+      renderAll();
+    });
+
+    document.getElementById('btn-quiz-memo-edit').addEventListener('click', () => {
+      if (!state.quizCurrent) return;
+      state.quizMemoEditing = !state.quizMemoEditing;
+      renderQuiz();
+      if (state.quizMemoEditing) {
+        const inp = document.getElementById('quiz-memo-input');
+        inp.value = getSrs(state.quizCurrent.target.id).memo || '';
+        inp.focus();
+      }
+    });
+
+    function saveQuizMemo() {
+      if (!state.quizCurrent) return;
+      const val = document.getElementById('quiz-memo-input').value;
+      setItemMemo(state.quizCurrent.target.id, val);
+      state.quizMemoEditing = false;
+      renderQuiz();
+      showToast(val.trim() ? '✏️ 已儲存記憶小抄' : '已清除記憶小抄');
+    }
+
+    document.getElementById('btn-quiz-memo-save').addEventListener('click', saveQuizMemo);
+    document.getElementById('quiz-memo-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveQuizMemo();
+      }
+    });
+
+    document.getElementById('btn-quiz-family-toggle').addEventListener('click', () => {
+      state.quizFamilyOpen = !state.quizFamilyOpen;
+      renderQuiz();
+    });
+    document.getElementById('quiz-fb-family-list').addEventListener('click', (e) => {
+      const speakBtn = e.target.closest('.family-speak');
+      if (speakBtn) speakWord(speakBtn.dataset.word);
+    });
+
     function setQuizWordProgress(nextStatus) {
       if (!state.quizCurrent) return;
       const target = state.quizCurrent.target;
       if (progress[target.id] === nextStatus) {
         delete progress[target.id];
-        showToast(nextStatus === 'known' ? `已取消熟悉標記：${target.word}` : `已取消還沒熟悉標記：${target.word}`);
+        saveProgress();
+        showToast(nextStatus === 'known' ? `已取消熟練標記：${target.word}` : `已取消未熟練標記：${target.word}`);
+      } else if (nextStatus === 'known') {
+        const res = recordPass(target.id, { manual: true });
+        state.quizRetryQueue = state.quizRetryQueue.filter(r => r.id !== target.id);
+        showToast(`已標記熟練 ✓（${res.days} 天後提醒）：${target.word}`);
       } else {
-        progress[target.id] = nextStatus;
-        showToast(nextStatus === 'known' ? `已標記熟悉 ✓：${target.word}` : `已標記還沒熟悉（待重刷）：${target.word}`);
+        recordLapse(target.id);
+        showToast(`已標記未熟練（待重刷）：${target.word}`);
       }
-      saveProgress();
       renderHeaderStats();
       renderCategoryPills();
+      renderStatusButtons();
       renderQuiz();
     }
 
@@ -2426,6 +3824,10 @@
 
     document.getElementById('btn-quiz-scope-reset').addEventListener('click', () => {
       state.cats = [];
+      state.sprintActive = false;
+      state.sprintDone = false;
+      state.quizSprintIds = null;
+      state.quizSprintDone = false;
       state.listLimit = 60;
       rebuildDeck();
       resetQuizForFilterChange();
@@ -2434,6 +3836,10 @@
 
     document.getElementById('btn-quiz-scope-phrases').addEventListener('click', () => {
       state.cats = ['⭐ 常考高頻片語', '片語與慣用語'].filter(c => CATEGORIES.includes(c));
+      state.sprintActive = false;
+      state.sprintDone = false;
+      state.quizSprintIds = null;
+      state.quizSprintDone = false;
       state.listLimit = 60;
       rebuildDeck();
       resetQuizForFilterChange();
@@ -2451,22 +3857,38 @@
         if (idx >= 0) state.cats.splice(idx, 1);
         else state.cats.push(c);
       }
+      state.sprintActive = false;
+      state.sprintDone = false;
+      state.quizSprintIds = null;
+      state.quizSprintDone = false;
       state.listLimit = 60;
       rebuildDeck();
       resetQuizForFilterChange();
       renderAll();
     });
 
-    // Progress Save & Restore Helpers (V2 with backward compatibility for V1)
+    // Progress Save & Restore Helpers (V3 with SRS, backward-compatible with V1 / V2)
     function encodeProgressCode() {
       const known = [];
       const review = [];
       const stars = Object.keys(starred).filter(id => starred[id]);
+      const weights = [];
       for (const [id, st] of Object.entries(progress)) {
         if (st === 'known') known.push(id);
         else if (st === 'review') review.push(id);
       }
-      return `V2|K:${known.join(',')}|R:${review.join(',')}|S:${stars.join(',')}`;
+      for (const [id, entry] of Object.entries(srs)) {
+        if (!entry || typeof entry !== 'object') continue;
+        const w = entry.w || 0;
+        const s = entry.s || 0;
+        const dueDay = entry.due ? Math.floor(entry.due / DAY_MS) : 0;
+        if (w > 0 || s > 0 || dueDay > 0) {
+          weights.push(`${id}.${w}.${s}.${dueDay}`);
+        }
+      }
+      let code = `V3|K:${known.join(',')}|R:${review.join(',')}|S:${stars.join(',')}`;
+      if (weights.length) code += `|W:${weights.join(',')}`;
+      return code;
     }
 
     function decodeAndApplyProgress(raw) {
@@ -2475,6 +3897,7 @@
       const validIds = new Set(VOCAB.map(v => v.id));
       let nextProg = {};
       let nextStars = {};
+      let nextSrs = {};
       if (text.startsWith('{')) {
         try {
           const parsed = JSON.parse(text);
@@ -2487,10 +3910,23 @@
               if (validIds.has(k) && v) nextStars[k] = true;
             }
           }
+          if (parsed.srs && typeof parsed.srs === 'object') {
+            for (const [k, v] of Object.entries(parsed.srs)) {
+              if (!validIds.has(k) || !v || typeof v !== 'object') continue;
+              nextSrs[k] = {
+                w: Math.max(0, Number(v.w) || 0),
+                s: Math.max(0, Number(v.s) || 0),
+                due: Math.max(0, Number(v.due) || 0),
+                last: Math.max(0, Number(v.last) || 0),
+                conf: Array.isArray(v.conf) ? v.conf.filter(c => validIds.has(c)).slice(0, 3) : [],
+                memo: typeof v.memo === 'string' ? v.memo.slice(0, 120) : ''
+              };
+            }
+          }
         } catch (e) {
           return { ok: false, msg: '備份檔格式無法辨識' };
         }
-      } else if (text.startsWith('V1|') || text.startsWith('V2|')) {
+      } else if (text.startsWith('V1|') || text.startsWith('V2|') || text.startsWith('V3|')) {
         const parts = text.split('|');
         for (const p of parts.slice(1)) {
           if (p.startsWith('K:')) {
@@ -2505,20 +3941,31 @@
             p.slice(2).split(',').filter(Boolean).forEach(id => {
               if (validIds.has(id)) nextStars[id] = true;
             });
+          } else if (p.startsWith('W:')) {
+            p.slice(2).split(',').filter(Boolean).forEach(tok => {
+              const segs = tok.split('.');
+              const id = segs[0];
+              if (!validIds.has(id)) return;
+              const w = Math.max(0, parseInt(segs[1] || '0', 10) || 0);
+              const s = Math.max(0, parseInt(segs[2] || '0', 10) || 0);
+              const dueDay = Math.max(0, parseInt(segs[3] || '0', 10) || 0);
+              nextSrs[id] = { w, s, due: dueDay * DAY_MS, last: 0, conf: [], memo: '' };
+            });
           }
         }
       } else {
-        return { ok: false, msg: '進度碼格式不正確（應為 V1| 或 V2| 開頭）' };
+        return { ok: false, msg: '進度碼格式不正確（應為 V1| / V2| / V3| 開頭）' };
       }
       progress = nextProg;
       starred = nextStars;
+      srs = nextSrs;
       saveProgress();
       rebuildDeck();
       renderAll();
       const kCount = Object.values(progress).filter(v => v === 'known').length;
       const rCount = Object.values(progress).filter(v => v === 'review').length;
       const sCount = Object.keys(starred).length;
-      return { ok: true, msg: `已還原：熟記 ${kCount} 筆、重刷 ${rCount} 筆、⭐ ${sCount} 筆` };
+      return { ok: true, msg: `已還原：熟練 ${kCount} 筆、未熟練 ${rCount} 筆、⭐ ${sCount} 筆` };
     }
 
     // Optional Google Apps Script Cloud Progress Sync
@@ -2565,8 +4012,9 @@
       document.getElementById('btn-clear-progress').textContent = '清除進度';
       const kCount = Object.values(progress).filter(v => v === 'known').length;
       const rCount = Object.values(progress).filter(v => v === 'review').length;
+      const hCount = VOCAB.filter(isHardItem).length;
       const sCount = Object.keys(starred).length;
-      document.getElementById('sync-summary').textContent = `目前狀態：熟記 ${kCount} · 重刷 ${rCount} · ⭐ ${sCount} · 上次雲端同步：${formatSyncTime(lastSyncAt)}`;
+      document.getElementById('sync-summary').textContent = `目前狀態：熟練 ${kCount} · 未熟練 ${rCount}${hCount ? ' · 常錯 ' + hCount : ''} · ⭐ ${sCount} · 上次雲端同步：${formatSyncTime(lastSyncAt)}`;
       document.getElementById('sync-code-out').value = encodeProgressCode();
       document.getElementById('sync-code-in').value = '';
       document.getElementById('gas-url-in').value = gasUrl;
@@ -2626,10 +4074,11 @@
 
     document.getElementById('btn-export-file').addEventListener('click', () => {
       const payload = JSON.stringify({
-        version: 2,
+        version: 3,
         exportedAt: new Date().toISOString(),
         progress: progress,
-        starred: starred
+        starred: starred,
+        srs: srs
       }, null, 2);
       const blob = new Blob([payload], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -2665,6 +4114,15 @@
       }
       progress = {};
       starred = {};
+      srs = {};
+      state.cardRecentLapsed = {};
+      state.sprintActive = false;
+      state.sprintDone = false;
+      state.quizWrongIds = [];
+      state.quizRetryQueue = [];
+      state.quizWrongOnly = false;
+      state.quizSprintIds = null;
+      state.quizSprintDone = false;
       saveProgress();
       rebuildDeck();
       renderAll();
