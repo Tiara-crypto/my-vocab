@@ -4,8 +4,9 @@
 > **Task Tracker (Google Sheets):** [專案任務追蹤表 (Antigravity ↔ Gemini)](https://docs.google.com/spreadsheets/d/1Oi76T9gByzHrx6ySD_jzkb2lMhscseAXjMHsTffZth0/edit)
 
 ## Current Status
-- **Latest commit:** `ced27cd` — Add one-tap AI recommended study notes for all 2595 words
+- **Latest commit:** Convert cards/list category selector to collapsible panel (`sw.js` v15)
 - **Recent milestones:**
+  - `2026-12-17` Convert cards/list category selector to collapsible flex-wrap panel (`sw.js` v15)
   - `ced27cd` Add one-tap AI recommended study notes for all 2595 words
   - `b95c0ce` Upgrade cloze quiz distractors with grammar, phrase-slot, and casing matching
   - `30c2109` Add 130 sneaky GSAT N/V polysemy trap words and consolidate overlapping categories
