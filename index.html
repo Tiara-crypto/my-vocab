@@ -544,6 +544,8 @@
     let VOCAB = [...BASE_VOCAB];
     let VOCAB_BY_ID = new Map(VOCAB.map(it => [it.id, it]));
     let familyIndex = null;
+    let clozeLexMetaCache = new Map();
+    let clozeSlotMetaCache = new Map();
     let cloudState = { extras: [], dynamicCats: [], tagMap: {} };
     let autoExCache = {};
     try {
@@ -1085,6 +1087,8 @@
       VOCAB = merged;
       VOCAB_BY_ID = new Map(merged.map(it => [it.id, it]));
       familyIndex = null;
+      clozeLexMetaCache.clear();
+      clozeSlotMetaCache.clear();
       return updatedExisting;
     }
 
@@ -1364,6 +1368,8 @@
         if (filledCount > 0) {
           try { localStorage.setItem(AUTO_EX_KEY, JSON.stringify(autoExCache)); } catch (e) {}
           clozeCache.clear();
+          clozeLexMetaCache.clear();
+          clozeSlotMetaCache.clear();
           renderAll();
           showToast(`✨ 已自動補上 ${filledCount} 筆新字例句與克漏字`);
         }
@@ -2343,6 +2349,328 @@
       return 'n';
     }
 
+    const CLOZE_STRICT_PREPS = new Set(['of','to','for','with','from','into','onto','upon','against','between','among','without','toward','towards','as','than','like','during','despite','within','beneath','beside','at']);
+    const CLOZE_ALL_PREPS = new Set([...CLOZE_STRICT_PREPS, 'on','in','by','about','over','under','through','after','before','across','behind','above','below','up','down','out','off']);
+    const CLOZE_PHR_ADV_PREP_STARTS = new Set([
+      'in','on','at','by','for','with','from','to','of','under','over','out','beyond','apart','regardless','aside',
+      'contrary','prior','due','owing','thanks','according','instead','because','despite','without','within',
+      'through','throughout','across','behind','beneath','beside','between','against','upon','into','onto',
+      'off','up','down','around','about','after','before','until','as','above','below','all','far','little',
+      'once','second','worth','short','next','later','now','ever','never','sooner','more','less','not','no',
+      'every','each','needless','first','last','still','even','only','just','almost','already','nearly','hardly'
+    ]);
+    const CLOZE_PROPER_FIRST = new Set(['democrat','republican','dutch','stockholm','english','taiwan','taipei','chinese','japanese','american','european','french','german','italian','spanish','british','christian','christmas','peeping','achilles']);
+
+    function unescapeHtmlBasic(s) {
+      return String(s || '')
+        .replace(/&quot;/g, '"')
+        .replace(/&gt;/g, '>')
+        .replace(/&lt;/g, '<')
+        .replace(/&amp;/g, '&');
+    }
+
+    function canonicalWordKey(w) {
+      return String(w || '').toLowerCase()
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/\b(?:sb\.?|sth\.?|one's|oneself|v-?ing|vr|n\/v-?ing)\b/g, ' ')
+        .replace(/\.\.\./g, ' ')
+        .replace(/[^a-z]+/g, ' ')
+        .trim();
+    }
+
+    function startsWithVowelSound(word) {
+      const clean = String(word || '').replace(/^\([^)]*\)\s*/, '').trim().toLowerCase();
+      const first = (clean.match(/[a-z]+/) || [''])[0];
+      if (!first) return false;
+      if (/^(?:honest|honor|honour|hour|heir|heiress|heirloom|homage)/.test(first)) return true;
+      if (/^(?:one|once)$/.test(first)) return false;
+      if (/^eu/.test(first)) return false;
+      if (/^u(?:nique|niform|nion|nit|nivers|nanimous|nilateral|se(?:ful|less|r|d)?$|sual|surp|til|top|biq|tensil)/.test(first)) return false;
+      return /^[aeiou]/.test(first);
+    }
+
+    function formatClozeOptionWord(word, isSentenceStart) {
+      const raw = String(word || '').trim();
+      if (!raw) return '';
+      const firstWordMatch = raw.match(/^([^a-zA-Z]*)([a-zA-Z]+)/);
+      if (!firstWordMatch) return raw;
+      const prefix = firstWordMatch[1];
+      const firstWord = firstWordMatch[2];
+      const rest = raw.slice(prefix.length + firstWord.length);
+      if (isSentenceStart) {
+        return prefix + firstWord.charAt(0).toUpperCase() + firstWord.slice(1) + rest;
+      }
+      if (CLOZE_PROPER_FIRST.has(firstWord.toLowerCase()) || firstWord === 'I') return raw;
+      if (/^[A-Z][a-z]/.test(firstWord)) {
+        return prefix + firstWord.charAt(0).toLowerCase() + firstWord.slice(1) + rest;
+      }
+      return raw;
+    }
+
+    function getClozeLexMeta(item) {
+      if (!item) return null;
+      const key = `${item.id}|${item.word || ''}|${item.pos || ''}|${item.cat || ''}`;
+      if (clozeLexMetaCache.has(key)) return clozeLexMetaCache.get(key);
+
+      const rawPos = String(item.pos || '').toLowerCase().replace(/\(pl\.\)/g, ' ');
+      const posSet = new Set();
+      let hasVt = false, hasVi = false, hasPlainV = false, rawHasPhr = false, firstPos = '';
+      const corePosOrder = [];
+      for (const tk of (rawPos.match(/\b(?:phr|adj|adv|conj|prep|pron|num|vt|vi|v|n)\b/g) || [])) {
+        let norm = tk;
+        if (tk === 'phr') rawHasPhr = true;
+        if (tk === 'vt') { hasVt = true; norm = 'v'; }
+        else if (tk === 'vi') { hasVi = true; norm = 'v'; }
+        else if (tk === 'v') { hasPlainV = true; norm = 'v'; }
+        posSet.add(norm);
+        if (!firstPos) firstPos = norm;
+        if (norm === 'n' || norm === 'v' || norm === 'adj' || norm === 'adv') corePosOrder.push(norm);
+      }
+
+      const w = (item.word || '').trim();
+      const firstAlt = w.split(/\s+\/\s+/)[0].trim();
+      const wl = firstAlt.toLowerCase();
+      const noParen = wl.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+      const toks = noParen.split(/\s+/).filter(Boolean);
+      const firstTok = (toks[0] || '').replace(/[^a-z'/]/g, '');
+      const lastTok = (toks[toks.length - 1] || '').replace(/[^a-z'/.-]/g, '');
+
+      const isPhrase = rawHasPhr || /\s/.test(noParen) || w.includes('...');
+      if (isPhrase) posSet.add('phr');
+      if (!posSet.size) { posSet.add('n'); firstPos = 'n'; }
+      const preferredPos = corePosOrder[0] || firstPos || 'n';
+
+      const hasSplitLex = /\.\.\./.test(firstAlt) || /\b(?:a\b.*\bb|sb\.?\s+\w+|sth\.?\s+\w+|one's\s+\w+|oneself\s+\w+)\b/i.test(wl);
+      const dictStartsBe = /^(?:be|be\/get)\b/.test(wl);
+      const dictStartsArt = /^(?:a|an|the)\s+/.test(noParen);
+      const dictEndsThat = /\bthat\b\s*$/.test(noParen);
+      const dictEndsVerbSlot = /\b(?:to\s+v|to\s+vr|v-?ing|vr)\s*$/.test(noParen);
+      const dictEndsObjSlot = /\b(?:sb\.?|sth\.?|n|n\/v-?ing)\s*$/.test(noParen);
+      const dictEndsStrictPrep = CLOZE_STRICT_PREPS.has(lastTok) || /\b(?:of|to|for|with|from|into|onto|upon|about|against|at|by|in|on)\s+(?:sb\.?|sth\.?|n|v-?ing|vr|v|n\/v-?ing)$/.test(noParen);
+      const dictEndsAnyPrep = CLOZE_ALL_PREPS.has(lastTok) || dictEndsStrictPrep;
+      const splitStartsPrep = CLOZE_PHR_ADV_PREP_STARTS.has(firstTok);
+
+      const meta = {
+        posSet, firstPos: preferredPos, hasVt, hasVi, hasPlainV, rawHasPhr, isPhrase,
+        isC2: item.cat === '🏆 C2 進階單字專區',
+        vowelSound: startsWithVowelSound(firstAlt),
+        canonKey: canonicalWordKey(w),
+        firstAlt, wl, noParen, toks, firstTok, lastTok,
+        hasSplitLex, dictStartsBe, dictStartsArt, dictEndsThat, dictEndsVerbSlot, dictEndsObjSlot,
+        dictEndsStrictPrep, dictEndsAnyPrep, splitStartsPrep
+      };
+      clozeLexMetaCache.set(key, meta);
+      return meta;
+    }
+
+    function analyzeClozeSlot(item, cl) {
+      const lex = getClozeLexMeta(item);
+      if (!lex) return null;
+      if (!cl) {
+        return {
+          ...lex, slotPos: lex.firstPos, phraseRole: '', blanks: 1, hasSplitMarker: lex.hasSplitLex,
+          pre: '', post: '', preWord: '', postWord: '', preArticle: '',
+          preIsSentenceStart: false, preIsClauseBreak: false, preIsBe: false, preIsTo: false, preIsModal: false, preIsDet: false, preIsPrep: false, preIsDegAdv: false,
+          postIsEndPunct: false, postIsCommaSemi: false, postIsClosed: false, postIsClauseConj: false, postStartsPrep: false, postStartsObjNP: false, postIsThat: false,
+          matchedIncludesBe: false, matchedEndsStrictPrep: false,
+          requiresFollowing: lex.dictEndsStrictPrep || lex.dictEndsObjSlot || lex.dictEndsVerbSlot || lex.dictEndsThat || lex.dictEndsAnyPrep,
+          canBeClosed: !lex.dictEndsStrictPrep && !lex.dictEndsObjSlot && !lex.dictEndsVerbSlot && !lex.dictEndsThat && !lex.dictEndsAnyPrep
+        };
+      }
+
+      const blanks = (cl.maskedHtml.match(/cloze-blank/g) || []).length;
+      const plain = unescapeHtmlBasic(cl.maskedHtml.replace(/<span class="cloze-blank">&nbsp;<\/span>/g, '___'));
+      const firstBlankIdx = plain.indexOf('___');
+      const lastBlankIdx = plain.lastIndexOf('___');
+      const pre = firstBlankIdx >= 0 ? plain.slice(0, firstBlankIdx).trim() : '';
+      const post = lastBlankIdx >= 0 ? plain.slice(lastBlankIdx + 3).trim() : '';
+
+      const preWord = ((pre.match(/([a-z']+)[.,!?;:"')]*$/i) || [])[1] || '').toLowerCase();
+      const postWord = ((post.match(/^["'(]*([a-z']+)/i) || [])[1] || '').toLowerCase();
+      const preArticle = /\ban$/i.test(pre) ? 'an' : (/\ba$/i.test(pre) ? 'a' : '');
+      const preIsSentenceStart = pre === '' || /[.!?]["']?$/.test(pre);
+      const preIsClauseBreak = preIsSentenceStart || /[,;:—–-]$/.test(pre) || /\b(?:and|but|yet|so|however|therefore|moreover|furthermore)$/i.test(pre);
+      const preIsBe = /\b(?:am|is|are|was|were|be|been|being|become|becomes|became|seem|seems|seemed|remain|remains|remained|feel|feels|felt|look|looks|looked|appear|appears|appeared)\s*(?:not|never|also|still|often|always|very|quite|too|so|more|most|largely|mostly|completely|entirely|truly|deeply|heavily|widely|increasingly|usually|simply|just|actually|really|already)?$/i.test(pre);
+      const preIsTo = /\bto$/i.test(pre);
+      const preIsModal = /\b(?:can|could|will|would|shall|should|may|might|must|cannot|can't|won't|wouldn't|shouldn't|couldn't|mustn't|don't|doesn't|didn't|do|does|did|let|lets|make|makes|made|help|helps|helped)\s*(?:not|never|also|still|soon|eventually|easily|quickly|greatly|deeply|truly|effectively|even|just|always|often)?$/i.test(pre);
+      const preIsDet = /\b(?:the|a|an|this|that|these|those|my|your|his|her|its|our|their|some|any|many|much|few|several|every|each|no|such|another|whose)\s*$/i.test(pre);
+      const preIsPrep = /\b(?:of|for|with|from|in|on|at|by|about|into|onto|against|through|without|between|among|under|over|after|before|during|despite|beyond|within|towards?|as|along|around|near)\s*$/i.test(pre);
+      const preIsDegAdv = /\b(?:very|quite|too|so|more|most|extremely|highly|remarkably|rather|fairly|completely|entirely|deeply|truly|utterly|incredibly|especially|particularly)\s*$/i.test(pre);
+
+      const postIsEndPunct = post === '' || /^[.!?]["')]*$/.test(post);
+      const postIsCommaSemi = /^[,;:—–-]/.test(post);
+      const postIsClosed = postIsEndPunct || postIsCommaSemi;
+      const postIsClauseConj = /^(?:and|but|or|yet|so|because|when|while|if|although|though|since|until|unless|before|after|where|which|who|whom|whose|that|than|as)\b/i.test(post);
+      const postStartsPrep = /^(?:in|on|at|by|for|with|from|of|to|about|into|onto|upon|against|through|without|between|among|under|over|after|before|during|despite|beyond|within|towards?|as|than|along|around|near|beside|behind|beneath|across|throughout|via|except)\b/i.test(post);
+      const postIsThat = /^that\b/i.test(post);
+      const postStartsObjNP = !postIsClosed && !postIsClauseConj && !postStartsPrep;
+
+      const matchedLow = (cl.matched || '').trim().toLowerCase();
+      const matchedLastTok = (matchedLow.split(/\s+/).pop() || '').replace(/[^a-z']/g, '');
+      const matchedIncludesBe = /^(?:am|is|are|was|were|be|been|being)\b/.test(matchedLow);
+      const matchedEndsStrictPrep = CLOZE_STRICT_PREPS.has(matchedLastTok);
+      const hasSplitMarker = blanks >= 2 || lex.hasSplitLex;
+
+      let slotPos = lex.firstPos;
+      if (!lex.isPhrase && lex.posSet.size > 1) {
+        const baseLow = lex.firstAlt.toLowerCase();
+        const addedEdIng = matchedLow !== baseLow && /(?:ed|ing)$/.test(matchedLow) && !/(?:ed|ing)$/.test(baseLow);
+        const addedPluralS = matchedLow === baseLow + 's' || matchedLow === baseLow + 'es' || (baseLow.endsWith('y') && matchedLow === baseLow.slice(0, -1) + 'ies');
+        const addedLy = matchedLow !== baseLow && /ly$/.test(matchedLow) && !/ly$/.test(baseLow);
+        const preHasDetPhrase = /\b(?:the|a|an|this|that|these|those|my|your|his|her|its|our|their|every|each|some|any|no|another|many|much|few|several)(?:\s+[a-z-]+){0,2}$/i.test(pre) && !/\b(?:and|but|or|to|of|in|on|at|for|with|from|is|are|was|were|be|been|has|have|had)\s*$/i.test(pre);
+        const postStartsDetObj = /^(?:the|a|an|this|that|these|those|my|your|his|her|its|our|their|him|her|them|us|me|it|someone|everyone|anyone|people|students|children|citizens|consumers|workers|users)\b/i.test(post);
+        const postIsVerbOrPart = /^(?:is|are|was|were|has|have|had|will|would|can|could|should|must|may|might|do|does|did|to|not|also|still|often|always|never|made|used|found|known|called|named|built|given|taken|shown|held|led|set|put|kept|left|sent|brought|written|spoken|driven|broken|chosen|seen|heard|felt|born|done|gone|come|become)\b/i.test(post) || /^[a-z]{3,}(?:ed|ing)\b/i.test(post);
+        const postLooksNoun = !postIsClosed && !postIsClauseConj && !postStartsPrep && !postIsVerbOrPart && !postStartsDetObj;
+
+        if (item.cat === NV_CAT && lex.posSet.has('v')) {
+          slotPos = 'v';
+        } else if (addedLy && lex.posSet.has('adv')) {
+          slotPos = 'adv';
+        } else if ((preIsTo || preIsModal) && lex.posSet.has('v')) {
+          slotPos = 'v';
+        } else if (postStartsDetObj && lex.posSet.has('v') && !preIsBe && !preIsDet) {
+          slotPos = 'v';
+        } else if (preIsDegAdv && lex.posSet.has('adj')) {
+          slotPos = 'adj';
+        } else if (preHasDetPhrase) {
+          if (addedPluralS && lex.posSet.has('n')) slotPos = 'n';
+          else if (postLooksNoun && lex.posSet.has('adj')) slotPos = 'adj';
+          else if (lex.posSet.has('n')) slotPos = 'n';
+          else if (lex.posSet.has('adj')) slotPos = 'adj';
+        } else if (addedEdIng && lex.posSet.has('v')) {
+          slotPos = 'v';
+        } else if (preIsBe && (postIsClosed || postStartsPrep || postIsClauseConj) && lex.posSet.has('adj')) {
+          slotPos = 'adj';
+        } else if (preIsPrep && (postIsClosed || postStartsPrep || postIsClauseConj) && lex.posSet.has('n')) {
+          slotPos = 'n';
+        }
+      }
+
+      let phraseRole = '', requiresFollowing = false, canBeClosed = false;
+      if (lex.isPhrase) {
+        requiresFollowing = lex.dictEndsStrictPrep || lex.dictEndsObjSlot || lex.dictEndsVerbSlot || lex.dictEndsThat || (!postIsClosed && !postIsClauseConj && (lex.dictEndsAnyPrep || matchedEndsStrictPrep));
+        canBeClosed = !lex.dictEndsStrictPrep && !lex.dictEndsObjSlot && !lex.dictEndsVerbSlot && !lex.dictEndsThat && (postIsClosed || !lex.dictEndsAnyPrep);
+
+        if (blanks >= 2) {
+          phraseRole = 'phr_split2';
+        } else if (preIsClauseBreak && postIsCommaSemi && canBeClosed) {
+          phraseRole = 'phr_discourse';
+        } else if (lex.dictStartsBe) {
+          phraseRole = (postIsClosed || (canBeClosed && !postStartsObjNP)) ? 'phr_be_closed' : 'phr_be_open';
+        } else if (lex.dictStartsArt || (lex.posSet.has('n') && !lex.rawHasPhr)) {
+          phraseRole = requiresFollowing ? 'phr_np_open' : 'phr_np_closed';
+        } else if (CLOZE_PHR_ADV_PREP_STARTS.has(lex.firstTok) && !preIsTo && !preIsModal) {
+          phraseRole = (lex.dictEndsThat || (matchedEndsStrictPrep && !postIsClosed) || requiresFollowing) ? 'phr_prep_open' : 'phr_prep_closed';
+        } else {
+          phraseRole = (postIsClosed || (postIsClauseConj && canBeClosed)) ? 'phr_vp_closed' : 'phr_vp_open';
+        }
+      }
+
+      return {
+        ...lex, slotPos, phraseRole, blanks, hasSplitMarker,
+        pre, post, preWord, postWord, preArticle,
+        preIsSentenceStart, preIsClauseBreak, preIsBe, preIsTo, preIsModal, preIsDet, preIsPrep, preIsDegAdv,
+        postIsEndPunct, postIsCommaSemi, postIsClosed, postIsClauseConj, postStartsPrep, postStartsObjNP, postIsThat,
+        matchedIncludesBe, matchedEndsStrictPrep, requiresFollowing, canBeClosed
+      };
+    }
+
+    function getClozeSlotMeta(item, explicitCloze = null) {
+      if (!item) return null;
+      if (!explicitCloze) {
+        const key = `${item.id}|${item.ex || ''}`;
+        if (clozeSlotMetaCache.has(key)) return clozeSlotMetaCache.get(key);
+        const res = analyzeClozeSlot(item, getClozeCached(item));
+        clozeSlotMetaCache.set(key, res);
+        return res;
+      }
+      return analyzeClozeSlot(item, explicitCloze);
+    }
+
+    function getClozeCompatTier(target, cand, ts) {
+      if (!ts || !cand) return 0;
+      const cLex = getClozeLexMeta(cand);
+      if (!cLex || ts.isPhrase !== cLex.isPhrase) return 0;
+
+      if (cLex.firstTok && ts.preWord && cLex.firstTok === ts.preWord) return 0;
+      if (cLex.lastTok && ts.postWord && cLex.lastTok === ts.postWord) return 0;
+      if (ts.preIsDet && cLex.dictStartsArt) return 0;
+      if (ts.preIsBe && cLex.dictStartsBe && !ts.dictStartsBe) return 0;
+
+      if (!ts.isPhrase) {
+        let tier = 1;
+        if (ts.slotPos === 'conj') {
+          if (cLex.posSet.has('conj')) tier = 1;
+          else if (cLex.posSet.has('adv')) tier = 2;
+          else return 0;
+        } else if (!cLex.posSet.has(ts.slotPos)) {
+          return 0;
+        }
+
+        if (ts.preArticle && cLex.vowelSound !== ts.vowelSound) tier = Math.max(tier, 3);
+        if (ts.slotPos === 'v') {
+          const targetTrans = ts.postStartsObjNP;
+          const targetIntrans = ts.postIsClosed || ts.postStartsPrep;
+          if (cLex.hasPlainV && !cLex.hasVt && !cLex.hasVi) {
+            const cs = getClozeSlotMeta(cand);
+            if (cs) {
+              const candTrans = cs.postStartsObjNP;
+              const candIntrans = cs.postIsClosed || cs.postStartsPrep;
+              if ((targetTrans && !candTrans) || (targetIntrans && !candIntrans)) tier = Math.max(tier, 2);
+            }
+          } else {
+            const candOnlyVi = cLex.hasVi && !cLex.hasVt && !cLex.hasPlainV;
+            const candOnlyVt = cLex.hasVt && !cLex.hasVi && !cLex.hasPlainV;
+            if ((targetTrans && candOnlyVi) || (targetIntrans && candOnlyVt)) tier = Math.max(tier, 2);
+          }
+        }
+        if (ts.isC2 !== cLex.isC2) tier = Math.max(tier, 2);
+        return tier;
+      }
+
+      const targetClosed = ts.postIsClosed || (ts.postIsClauseConj && ts.canBeClosed);
+      if (targetClosed) {
+        if (cLex.dictEndsStrictPrep || cLex.dictEndsObjSlot || cLex.dictEndsVerbSlot || cLex.dictEndsThat) return 0;
+        if (!ts.dictEndsAnyPrep && cLex.dictEndsAnyPrep) return 0;
+      }
+      if (ts.blanks === 1 && cLex.hasSplitLex) return 0;
+
+      const cs = getClozeSlotMeta(cand);
+      if (!cs) return 0;
+
+      if (ts.blanks >= 2) {
+        if (cs.blanks < 2 && !cs.hasSplitMarker) return 0;
+        if (targetClosed && cs.requiresFollowing && !cs.canBeClosed) return 0;
+        return cs.blanks >= 2 ? (ts.splitStartsPrep === cs.splitStartsPrep ? 1 : 2) : 3;
+      }
+
+      if (cs.blanks >= 2 || cs.hasSplitMarker) return 0;
+      if (targetClosed && cs.requiresFollowing && !cs.canBeClosed) return 0;
+
+      if (ts.postStartsObjNP) {
+        if (ts.phraseRole === 'phr_prep_open' && !cs.requiresFollowing) return 0;
+        if (ts.phraseRole === 'phr_vp_open' && cs.phraseRole !== 'phr_vp_open' && cs.phraseRole !== 'phr_be_open') return 0;
+        if (ts.phraseRole === 'phr_be_open' && cs.phraseRole !== 'phr_be_open' && cs.phraseRole !== 'phr_vp_open') return 0;
+        if (ts.phraseRole === 'phr_np_open' && cs.phraseRole !== 'phr_np_open') return 0;
+      }
+
+      if (cs.phraseRole === ts.phraseRole) {
+        let tier = 1;
+        if (ts.dictEndsThat !== cs.dictEndsThat) tier = 2;
+        if (ts.dictEndsVerbSlot !== cs.dictEndsVerbSlot) tier = 2;
+        if (ts.phraseRole === 'phr_prep_closed' && ts.preIsBe !== cs.preIsBe) tier = 2;
+        if (ts.phraseRole === 'phr_np_closed' && ts.dictStartsArt !== cs.dictStartsArt) tier = 2;
+        if (ts.preArticle && cs.vowelSound !== ts.vowelSound) tier = 2;
+        return tier;
+      }
+
+      if (ts.phraseRole === 'phr_be_closed' && cs.phraseRole === 'phr_prep_closed' && ts.preIsBe) return 3;
+      if (ts.phraseRole === 'phr_prep_closed' && cs.phraseRole === 'phr_be_closed' && ts.preIsBe && !cs.dictStartsBe) return 3;
+      if (ts.phraseRole === 'phr_be_open' && cs.phraseRole === 'phr_vp_open' && ts.matchedIncludesBe && !ts.preIsBe) return 3;
+      if (ts.phraseRole === 'phr_discourse' && cs.phraseRole === 'phr_prep_closed' && cs.canBeClosed && !cs.dictEndsAnyPrep) return 3;
+      return 0;
+    }
+
     function pickWeightedQuizCandidate(items, recentSet) {
       if (!items || !items.length) return null;
       let pool = items.filter(it => !recentSet.has(it.id));
@@ -2378,16 +2706,21 @@
       return copy;
     }
 
-    function buildQuizDistractors(target, mode, scopePool) {
+    function buildQuizDistractors(target, mode, scopePool, clozeObj = null) {
       const distractors = [];
       const usedIds = new Set([target.id]);
-      const usedWords = new Set([(target.word || '').trim().toLowerCase()]);
+      const targetWordKey = (target.word || '').trim().toLowerCase();
+      const usedCanon = new Set([targetWordKey]);
+      const targetCk = canonicalWordKey(target.word);
+      if (targetCk) usedCanon.add(targetCk);
       const tPos = normPos(target.pos);
 
       const canUse = (cand, strict) => {
         if (!cand || usedIds.has(cand.id)) return false;
         const wk = (cand.word || '').trim().toLowerCase();
-        if (usedWords.has(wk)) return false;
+        if (!wk || usedCanon.has(wk)) return false;
+        const ck = canonicalWordKey(cand.word);
+        if (ck && usedCanon.has(ck)) return false;
         if (strict) {
           if ((cand.zh || '').trim() === (target.zh || '').trim()) return false;
           if (isSynonymPair(target, cand)) return false;
@@ -2395,16 +2728,81 @@
         return true;
       };
 
-      const pushFrom = (cands, strict = true) => {
+      const pushFrom = (cands, strict = true, filterFn = null) => {
         for (const cand of cands) {
           if (distractors.length >= 3) break;
-          if (canUse(cand, strict)) {
-            usedIds.add(cand.id);
-            usedWords.add((cand.word || '').trim().toLowerCase());
-            distractors.push(cand);
-          }
+          if (!canUse(cand, strict)) continue;
+          if (filterFn && !filterFn(cand)) continue;
+          usedIds.add(cand.id);
+          const wk = (cand.word || '').trim().toLowerCase();
+          usedCanon.add(wk);
+          const ck = canonicalWordKey(cand.word);
+          if (ck) usedCanon.add(ck);
+          distractors.push(cand);
         }
       };
+
+      if (mode === 'cloze' && clozeObj) {
+        const ts = getClozeSlotMeta(target, clozeObj);
+        const scopeArr = Array.isArray(scopePool) ? scopePool : [];
+        const scopeIds = new Set(scopeArr.map(v => v.id));
+
+        let confItems = [];
+        let simInScope = [];
+        let simOutScope = [];
+        if (state.hardDistractors) {
+          const s = getSrs(target.id);
+          if (Array.isArray(s.conf) && s.conf.length) {
+            confItems = s.conf.map(cid => VOCAB_BY_ID.get(cid)).filter(Boolean);
+          }
+          const sim = getSimilarItems(target, 60);
+          if (sim && sim.items.length) {
+            const simAll = shuffleCopy(sim.items);
+            simInScope = simAll.filter(c => scopeIds.has(c.id));
+            simOutScope = simAll.filter(c => !scopeIds.has(c.id));
+          }
+        }
+
+        const scopeShuf = shuffleCopy(scopeArr);
+        const allShuf = shuffleCopy(VOCAB);
+
+        for (const maxTier of [1, 2]) {
+          if (distractors.length >= 3) break;
+          const allowTier = (c) => {
+            const tier = getClozeCompatTier(target, c, ts);
+            return tier > 0 && tier <= maxTier;
+          };
+          if (confItems.length) pushFrom(confItems, true, allowTier);
+          if (distractors.length < 3 && simInScope.length) pushFrom(simInScope, true, allowTier);
+          if (distractors.length < 3 && scopeShuf.length) pushFrom(scopeShuf, true, allowTier);
+          if (distractors.length < 3 && simOutScope.length) pushFrom(simOutScope, true, allowTier);
+          if (distractors.length < 3) pushFrom(allShuf, true, allowTier);
+        }
+
+        if (distractors.length < 3) {
+          const allowTier3 = (c) => {
+            const tier = getClozeCompatTier(target, c, ts);
+            return tier > 0 && tier <= 3;
+          };
+          if (scopeShuf.length) pushFrom(scopeShuf, true, allowTier3);
+          if (distractors.length < 3) pushFrom(allShuf, true, allowTier3);
+        }
+
+        if (distractors.length < 3 && ts) {
+          const sameShape = (c) => {
+            const clx = getClozeLexMeta(c);
+            return clx && clx.isPhrase === ts.isPhrase;
+          };
+          if (scopeShuf.length) pushFrom(scopeShuf, true, sameShape);
+          if (distractors.length < 3) pushFrom(allShuf, true, sameShape);
+        }
+        if (distractors.length < 3) pushFrom(allShuf, true);
+        if (distractors.length < 3) pushFrom(allShuf, false);
+        return distractors;
+      }
+
+      const tBand = getClozeLexMeta(target).isC2;
+      const sameBand = (arr) => arr.filter(v => getClozeLexMeta(v).isC2 === tBand);
 
       if (state.hardDistractors) {
         const s = getSrs(target.id);
@@ -2417,7 +2815,9 @@
           if (sim && sim.items.length) {
             const topSim = shuffleCopy(sim.items.slice(0, 8));
             const samePosSim = topSim.filter(c => normPos(c.pos) === tPos);
+            pushFrom(sameBand(samePosSim), true);
             pushFrom(samePosSim, true);
+            pushFrom(sameBand(topSim), true);
             pushFrom(topSim, true);
           }
         }
@@ -2425,16 +2825,23 @@
 
       if (distractors.length < 3 && scopePool && scopePool.length) {
         const samePosScope = shuffleCopy(scopePool.filter(v => normPos(v.pos) === tPos));
+        pushFrom(sameBand(samePosScope), true);
         pushFrom(samePosScope, true);
-        if (mode !== 'cloze' && distractors.length < 3) {
-          pushFrom(shuffleCopy(scopePool), true);
+        if (distractors.length < 3) {
+          const shufScope = shuffleCopy(scopePool);
+          pushFrom(sameBand(shufScope), true);
+          pushFrom(shufScope, true);
         }
       }
       if (distractors.length < 3) {
-        pushFrom(shuffleCopy(VOCAB.filter(v => normPos(v.pos) === tPos)), true);
+        const samePosGlobal = shuffleCopy(VOCAB.filter(v => normPos(v.pos) === tPos));
+        pushFrom(sameBand(samePosGlobal), true);
+        pushFrom(samePosGlobal, true);
       }
       if (distractors.length < 3) {
-        pushFrom(shuffleCopy(VOCAB), true);
+        const shufAll = shuffleCopy(VOCAB);
+        pushFrom(sameBand(shufAll), true);
+        pushFrom(shufAll, true);
       }
       if (distractors.length < 3) {
         pushFrom(shuffleCopy(VOCAB), false);
@@ -2546,7 +2953,7 @@
           cloze = getClozeCached(forcedTarget);
           if (!cloze) qMode = 'en2zh';
         }
-        const distractors = buildQuizDistractors(forcedTarget, qMode, catScopePool.length >= 4 ? catScopePool : VOCAB);
+        const distractors = buildQuizDistractors(forcedTarget, qMode, catScopePool.length >= 4 ? catScopePool : VOCAB, cloze);
         const options = shuffleCopy([forcedTarget, ...distractors]);
         const qObj = {
           target: forcedTarget,
@@ -2605,7 +3012,7 @@
           const pickedItem = pickWeightedQuizCandidate(clozePool.map(p => p.item), recentSet) || clozePool[0].item;
           const pick = clozeMap.get(pickedItem.id) || clozePool[0];
           const target = pick.item;
-          const distractors = buildQuizDistractors(target, 'cloze', catScopePool.length >= 4 ? catScopePool : VOCAB);
+          const distractors = buildQuizDistractors(target, 'cloze', catScopePool.length >= 4 ? catScopePool : VOCAB, pick.cloze);
           const options = shuffleCopy([target, ...distractors]);
           const qObj = {
             target,
@@ -2876,8 +3283,11 @@
       }
 
       const optEl = document.getElementById('quiz-options');
+      const clozeSentenceStart = (mode === 'cloze' && cloze) ? !!getClozeSlotMeta(target, cloze).preIsSentenceStart : false;
       optEl.innerHTML = options.map((opt, idx) => {
-        const primary = mode === 'en2zh' ? opt.zh : opt.word;
+        const primary = mode === 'en2zh'
+          ? opt.zh
+          : (mode === 'cloze' ? formatClozeOptionWord(opt.word, clozeSentenceStart) : opt.word);
         const subReveal = mode === 'en2zh'
           ? `${opt.word} (${opt.pos})`
           : `(${opt.pos}) ${opt.zh}`;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-vocab-shell-v12';
+const CACHE_NAME = 'my-vocab-shell-v13';
 const SHELL_URLS = ['./', './index.html', './examples-patch.js', './nv-polysemy-pack.js'];
 
 self.addEventListener('install', (event) => {
