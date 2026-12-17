@@ -1,0 +1,18 @@
+# Progress Sync (Antigravity ↔ Gemini)
+
+> **Shared Progress Doc (Google Docs):** [專案進度同步 (Antigravity ↔ Gemini)](https://docs.google.com/document/d/1Ug5XzYiesX9QNOZdJ-Tu_pOX1SNjqEMTAW__HASKt1c/edit)  
+> **Task Tracker (Google Sheets):** [專案任務追蹤表 (Antigravity ↔ Gemini)](https://docs.google.com/spreadsheets/d/1Oi76T9gByzHrx6ySD_jzkb2lMhscseAXjMHsTffZth0/edit)
+
+## Current Status
+- **Latest commit:** `ced27cd` — Add one-tap AI recommended study notes for all 2595 words
+- **Recent milestones:**
+  - `ced27cd` Add one-tap AI recommended study notes for all 2595 words
+  - `b95c0ce` Upgrade cloze quiz distractors with grammar, phrase-slot, and casing matching
+  - `30c2109` Add 130 sneaky GSAT N/V polysemy trap words and consolidate overlapping categories
+  - `d4c99d7` Add Plan B memory system: spaced repetition, boomerang re-tests, 10-card sprints, phrase family comparisons, and streamlined mobile layout
+
+## Next Steps / Notes
+- Keep `PROGRESS.md` updated alongside the shared Google Doc & Sheet when switching between Antigravity and Gemini.
+- Before committing code changes, remember to run:
+  - `node scripts/check-cloze.js`
+  - `node scripts/check-cloze.js --fetch-sheet --audit-phrases`
