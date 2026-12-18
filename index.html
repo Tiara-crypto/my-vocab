@@ -611,7 +611,7 @@
 
     function isPolysemyItem(item) {
       const txt = (item.zh || '') + ' ' + (item.note || '');
-      return txt.includes('【一字多義】') || txt.includes('【多義考點】') || txt.includes('【大考陷阱】');
+      return txt.includes('【一字多義】') || txt.includes('【熟詞僻義】') || txt.includes('【多義考點】') || txt.includes('【大考陷阱】');
     }
 
     function parseCSV(text) {
@@ -1050,8 +1050,8 @@
             changed = true;
           }
           if (ex.zh && ex.zh !== existing.zh) {
-            const exPoly = ex.zh.includes('【一字多義】');
-            const curPoly = (existing.zh || '').includes('【一字多義】');
+            const exPoly = ex.zh.includes('【一字多義】') || ex.zh.includes('【熟詞僻義】');
+            const curPoly = (existing.zh || '').includes('【一字多義】') || (existing.zh || '').includes('【熟詞僻義】');
             if (exPoly || !curPoly) {
               existing.zh = ex.zh;
               changed = true;

@@ -1097,5 +1097,7 @@ window.EX_PATCH = {
   "zealot": "No rational argument could sway the political zealot, who treated every compromise as a betrayal.",
   "zealous": "Our zealous volunteer crew stayed past midnight stuffing envelopes so every neighbor got an invitation.",
   "zenith": "At the zenith of its empire, the coastal city controlled trade routes across three separate seas.",
-  "zephyr": "During the humid afternoon, a cool zephyr drifting off the lake finally rustled the willow leaves."
+  "zephyr": "During the humid afternoon, a cool zephyr drifting off the lake finally rustled the willow leaves.",
+  "grazing": "Excessive grazing by livestock has gradually turned the fertile grassland into desert.",
+  "shrink back": "The timid puppy tends to shrink back behind the sofa whenever strangers enter the living room."
 };

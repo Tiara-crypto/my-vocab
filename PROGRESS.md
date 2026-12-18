@@ -4,8 +4,9 @@
 > **Task Tracker (Google Sheets):** [專案任務追蹤表 (Antigravity ↔ Gemini)](https://docs.google.com/spreadsheets/d/1Oi76T9gByzHrx6ySD_jzkb2lMhscseAXjMHsTffZth0/edit)
 
 ## Current Status
-- **Latest commit:** Convert cards/list category selector to collapsible panel (`sw.js` v15)
+- **Latest commit:** Add 12/19 quiz deck (81 words), 74 new AI study notes (2669 total), and `【熟詞僻義】` support (`sw.js` v16)
 - **Recent milestones:**
+  - `2026-12-18` Add `12/19 小考專區` (81 words) to Google Sheets + `專區目錄`, add 74 new AI notes (7 reused, 2669 total), support `【熟詞僻義】` in polysemy filter/merge, backfill 2 legacy cloze items (`grazing`, `shrink back`), bump `sw.js` to v16
   - `2026-12-17` Convert cards/list category selector to collapsible flex-wrap panel (`sw.js` v15)
   - `ced27cd` Add one-tap AI recommended study notes for all 2595 words
   - `b95c0ce` Upgrade cloze quiz distractors with grammar, phrase-slot, and casing matching
