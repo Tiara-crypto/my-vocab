@@ -2127,18 +2127,68 @@
       if (btn) btn.textContent = speechRate < 0.85 ? '0.75x' : '1x';
     }
 
+    // Audio session mode for background music ducking (supporting browsers such as iOS Safari 16.4+)
+    // 'transient': duck background audio (e.g. Spotify) and resume after speech;
+    // can also test 'ambient' (mix without pausing/ducking). Never use 'transient-solo'.
+    const AUDIO_SESSION_MODE = 'transient';
+    const AUDIO_SESSION_FALLBACK_MIN_MS = 3500;
+    const AUDIO_SESSION_FALLBACK_MAX_MS = 15000;
+    let activeUtterance = null;
+    let activeAudioResetTimer = null;
+
+    function setAudioSessionType(mode) {
+      try {
+        if (typeof navigator !== 'undefined' && 'audioSession' in navigator && navigator.audioSession) {
+          navigator.audioSession.type = mode;
+        }
+      } catch (e) {}
+    }
+
+    function clearAudioSessionTimer() {
+      if (activeAudioResetTimer) {
+        clearTimeout(activeAudioResetTimer);
+        activeAudioResetTimer = null;
+      }
+    }
+
+    function releaseAudioSession(utterance) {
+      if (utterance && activeUtterance && utterance !== activeUtterance) return;
+      clearAudioSessionTimer();
+      activeUtterance = null;
+      setAudioSessionType('auto');
+    }
+
     function speakWord(text) {
       if (!('speechSynthesis' in window)) {
         showToast('此瀏覽器不支援語音朗讀');
         return;
       }
+      const cleanText = String(text || '').trim();
+      if (!cleanText) return;
       try {
+        clearAudioSessionTimer();
+        activeUtterance = null;
         window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
+        setAudioSessionType(AUDIO_SESSION_MODE);
+
+        const u = new SpeechSynthesisUtterance(cleanText);
         u.lang = 'en-US';
         u.rate = speechRate;
+        activeUtterance = u;
+
+        const finish = () => releaseAudioSession(u);
+        u.onend = finish;
+        u.onerror = finish;
+
+        // Safety fallback in case mobile browsers fail to fire onend/onerror
+        const estMs = Math.round((cleanText.length * 140) / Math.max(speechRate || 1, 0.5)) + 1500;
+        const timeoutMs = Math.min(AUDIO_SESSION_FALLBACK_MAX_MS, Math.max(AUDIO_SESSION_FALLBACK_MIN_MS, estMs));
+        activeAudioResetTimer = setTimeout(finish, timeoutMs);
+
         window.speechSynthesis.speak(u);
-      } catch (e) {}
+      } catch (e) {
+        releaseAudioSession();
+      }
     }
 
     function maybeAutoSpeak(item, phase) {
