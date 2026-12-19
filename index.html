@@ -2127,12 +2127,24 @@
       if (btn) btn.textContent = speechRate < 0.85 ? '0.75x' : '1x';
     }
 
-    // Audio session mode for background music ducking (supporting browsers such as iOS Safari 16.4+)
-    // 'transient': duck background audio (e.g. Spotify) and resume after speech;
-    // can also test 'ambient' (mix without pausing/ducking). Never use 'transient-solo'.
+    // Audio playback & session configuration
+    // 'transient': attempt to duck background music (e.g. Spotify) and resume after playback;
+    // if iOS Safari still pauses background music, switch this to 'ambient' (mix).
+    // Never use 'transient-solo' (it pauses background audio).
     const AUDIO_SESSION_MODE = 'transient';
+    const AUDIO_CACHE_NAME = 'my-vocab-audio-v1';
+    const AUDIO_CACHE_MAX_ENTRIES = 300;
+    const AUDIO_FETCH_TIMEOUT_MS = 2800;
     const AUDIO_SESSION_FALLBACK_MIN_MS = 3500;
     const AUDIO_SESSION_FALLBACK_MAX_MS = 15000;
+
+    // Note: Tested Oxford US (ssl.gstatic.com) and Youdao US (dict.youdao.com).
+    // Both return valid audio/mpeg (HTTP 200) without Access-Control-Allow-Origin,
+    // so HTML5 <audio playsinline preload="none"> is used instead of fetch+decodeAudioData.
+    let sharedAudioEl = null;
+    let audioRequestId = 0;
+    let activeAudioAbort = null;
+    let activeAudioLoadTimer = null;
     let activeUtterance = null;
     let activeAudioResetTimer = null;
 
@@ -2151,21 +2163,135 @@
       }
     }
 
+    function clearAudioLoadTimer() {
+      if (activeAudioLoadTimer) {
+        clearTimeout(activeAudioLoadTimer);
+        activeAudioLoadTimer = null;
+      }
+    }
+
     function releaseAudioSession(utterance) {
       if (utterance && activeUtterance && utterance !== activeUtterance) return;
       clearAudioSessionTimer();
+      clearAudioLoadTimer();
       activeUtterance = null;
       setAudioSessionType('auto');
     }
 
-    function speakWord(text) {
-      if (!('speechSynthesis' in window)) {
+    function getSharedAudioEl() {
+      if (sharedAudioEl) return sharedAudioEl;
+      if (typeof document === 'undefined' || typeof Audio === 'undefined') return null;
+      const el = new Audio();
+      el.setAttribute('playsinline', '');
+      el.preload = 'none';
+      sharedAudioEl = el;
+      return el;
+    }
+
+    function detachAudioListeners(el) {
+      if (!el) return;
+      el.onplaying = null;
+      el.onended = null;
+      el.onerror = null;
+    }
+
+    function stopActiveAudio(resetSession = true) {
+      audioRequestId++;
+      if (activeAudioAbort) {
+        try { activeAudioAbort.abort(); } catch (e) {}
+        activeAudioAbort = null;
+      }
+      clearAudioLoadTimer();
+      clearAudioSessionTimer();
+      if (sharedAudioEl) {
+        detachAudioListeners(sharedAudioEl);
+        try {
+          sharedAudioEl.pause();
+          sharedAudioEl.currentTime = 0;
+        } catch (e) {}
+      }
+      activeUtterance = null;
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      if (resetSession) setAudioSessionType('auto');
+    }
+
+    function normalizeAudioQuery(text) {
+      let s = String(text || '').trim();
+      if (!s) return '';
+      s = s.replace(/[\u2018\u2019]/g, "'");
+      // Remove parenthetical hints such as "(to be)" or "(sb./sth.)"
+      s = s.replace(/\([^)]*\)/g, ' ');
+      // Remove ellipsis placeholders
+      s = s.replace(/\.{2,}|…/g, ' ');
+      // If slash-separated alternatives (e.g. "prize / prise"), take the first entry
+      if (s.includes('/')) s = s.split('/')[0];
+      // Trim trailing/leading punctuation and collapse spaces
+      s = s.replace(/^[\s.,;:!?"'\-]+|[\s.,;:!?"'\-]+$/g, '');
+      s = s.replace(/\s+/g, ' ').trim().toLowerCase();
+      return s;
+    }
+
+    function buildAudioCandidates(rawText) {
+      const q = normalizeAudioQuery(rawText);
+      if (!q) return [];
+      const words = q.split(' ').filter(Boolean);
+      // Full sentences go directly to speechSynthesis
+      if (words.length > 5 || q.length > 40) return [];
+      const enc = encodeURIComponent(q);
+      if (/^[a-z]+$/.test(q)) {
+        return [
+          `https://ssl.gstatic.com/dictionary/static/sounds/oxford/${enc}--_us_1.mp3`,
+          `https://dict.youdao.com/dictvoice?audio=${enc}&type=2`
+        ];
+      }
+      if (/^[a-z0-9' -]+$/.test(q)) {
+        return [`https://dict.youdao.com/dictvoice?audio=${enc}&type=2`];
+      }
+      return [];
+    }
+
+    async function hasCachedAudioUrl(url) {
+      try {
+        if (typeof caches === 'undefined') return false;
+        const cache = await caches.open(AUDIO_CACHE_NAME);
+        return !!(await cache.match(url));
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function cacheAudioUrl(url, signal) {
+      try {
+        if (typeof caches === 'undefined' || typeof fetch === 'undefined') return;
+        const cache = await caches.open(AUDIO_CACHE_NAME);
+        if (await cache.match(url)) return;
+        const res = await fetch(url, { mode: 'no-cors', signal });
+        if (!res || (res.type !== 'opaque' && !res.ok)) return;
+        await cache.put(url, res);
+        const keys = await cache.keys();
+        while (keys.length > AUDIO_CACHE_MAX_ENTRIES) {
+          const oldest = keys.shift();
+          if (oldest) await cache.delete(oldest);
+        }
+      } catch (e) {}
+    }
+
+    function speakWithSynthesis(text, reqId) {
+      if (reqId !== audioRequestId) return;
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        releaseAudioSession();
         showToast('此瀏覽器不支援語音朗讀');
         return;
       }
       const cleanText = String(text || '').trim();
-      if (!cleanText) return;
+      if (!cleanText) {
+        releaseAudioSession();
+        return;
+      }
       try {
+        clearAudioLoadTimer();
         clearAudioSessionTimer();
         activeUtterance = null;
         window.speechSynthesis.cancel();
@@ -2189,6 +2315,152 @@
       } catch (e) {
         releaseAudioSession();
       }
+    }
+
+    function tryPlayAudioCandidates(el, candidates, idx, reqId, rawText) {
+      if (reqId !== audioRequestId) return;
+      if (!el || idx >= candidates.length) {
+        speakWithSynthesis(rawText, reqId);
+        return;
+      }
+
+      const url = candidates[idx];
+      let settled = false;
+      const moveNext = () => {
+        if (settled || reqId !== audioRequestId) return;
+        settled = true;
+        clearAudioLoadTimer();
+        detachAudioListeners(el);
+        try { el.pause(); } catch (e) {}
+        tryPlayAudioCandidates(el, candidates, idx + 1, reqId, rawText);
+      };
+
+      const startNext = async () => {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          const cached = await hasCachedAudioUrl(url);
+          if (reqId !== audioRequestId) return;
+          if (!cached) {
+            moveNext();
+            return;
+          }
+        }
+        if (reqId !== audioRequestId) return;
+
+        detachAudioListeners(el);
+        clearAudioLoadTimer();
+        clearAudioSessionTimer();
+
+        el.onplaying = () => {
+          if (settled || reqId !== audioRequestId) return;
+          clearAudioLoadTimer();
+          // Cache only after browser confirms the audio actually plays (avoids caching 404s)
+          const abortCtrl = activeAudioAbort;
+          cacheAudioUrl(url, abortCtrl ? abortCtrl.signal : undefined);
+          // Safety reset in case ended never fires
+          activeAudioResetTimer = setTimeout(() => {
+            if (reqId !== audioRequestId) return;
+            releaseAudioSession();
+          }, AUDIO_SESSION_FALLBACK_MAX_MS);
+        };
+        el.onended = () => {
+          if (reqId !== audioRequestId) return;
+          settled = true;
+          clearAudioLoadTimer();
+          detachAudioListeners(el);
+          releaseAudioSession();
+        };
+        el.onerror = () => moveNext();
+
+        // Weak-network timeout guard
+        activeAudioLoadTimer = setTimeout(() => moveNext(), AUDIO_FETCH_TIMEOUT_MS);
+
+        try {
+          el.src = url;
+          el.playbackRate = speechRate;
+          const playPromise = el.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => moveNext());
+          }
+        } catch (e) {
+          moveNext();
+        }
+      };
+
+      startNext();
+    }
+
+    function speakWord(text) {
+      const cleanText = String(text || '').trim();
+      if (!cleanText) return;
+
+      stopActiveAudio(false);
+      const reqId = audioRequestId;
+      const candidates = buildAudioCandidates(cleanText);
+      if (!candidates.length) {
+        speakWithSynthesis(cleanText, reqId);
+        return;
+      }
+
+      const el = getSharedAudioEl();
+      if (!el) {
+        speakWithSynthesis(cleanText, reqId);
+        return;
+      }
+
+      if (typeof AbortController !== 'undefined') {
+        activeAudioAbort = new AbortController();
+      }
+      setAudioSessionType(AUDIO_SESSION_MODE);
+
+      // Start synchronously inside user gesture when online for iOS Safari autoplay unlock
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        const firstUrl = candidates[0];
+        let settled = false;
+        const moveNext = () => {
+          if (settled || reqId !== audioRequestId) return;
+          settled = true;
+          clearAudioLoadTimer();
+          detachAudioListeners(el);
+          try { el.pause(); } catch (e) {}
+          tryPlayAudioCandidates(el, candidates, 1, reqId, cleanText);
+        };
+
+        el.onplaying = () => {
+          if (settled || reqId !== audioRequestId) return;
+          clearAudioLoadTimer();
+          const abortCtrl = activeAudioAbort;
+          cacheAudioUrl(firstUrl, abortCtrl ? abortCtrl.signal : undefined);
+          activeAudioResetTimer = setTimeout(() => {
+            if (reqId !== audioRequestId) return;
+            releaseAudioSession();
+          }, AUDIO_SESSION_FALLBACK_MAX_MS);
+        };
+        el.onended = () => {
+          if (reqId !== audioRequestId) return;
+          settled = true;
+          clearAudioLoadTimer();
+          detachAudioListeners(el);
+          releaseAudioSession();
+        };
+        el.onerror = () => moveNext();
+
+        activeAudioLoadTimer = setTimeout(() => moveNext(), AUDIO_FETCH_TIMEOUT_MS);
+
+        try {
+          el.src = firstUrl;
+          el.playbackRate = speechRate;
+          const playPromise = el.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => moveNext());
+          }
+        } catch (e) {
+          moveNext();
+        }
+        return;
+      }
+
+      // Offline: check Cache API before attempting audio element
+      tryPlayAudioCandidates(el, candidates, 0, reqId, cleanText);
     }
 
     function maybeAutoSpeak(item, phase) {
@@ -4226,6 +4498,7 @@
     });
 
     function goNextCard() {
+      stopActiveAudio();
       if (state.sprintActive) {
         if (state.sprintQueue.length > 1) {
           state.sprintQueue.push(state.sprintQueue.shift());
@@ -4247,6 +4520,7 @@
     }
 
     function goPrevCard() {
+      stopActiveAudio();
       if (state.sprintActive) {
         if (state.sprintQueue.length > 1) {
           state.sprintQueue.unshift(state.sprintQueue.pop());
