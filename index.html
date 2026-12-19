@@ -71,10 +71,17 @@
     /* Smooth flashcard flip feel */
     .flashcard-box {
       min-height: 310px;
+      touch-action: pan-y;
       transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .flashcard-box.is-swiping {
+      transition: none;
     }
     .flashcard-box:active {
       transform: scale(0.99);
+    }
+    .flashcard-box.is-swiping:active {
+      transform: none;
     }
     .blur-zh {
       filter: blur(7px);
@@ -4294,19 +4301,159 @@
       renderAll();
     });
 
-    // Touch swipe for mobile flashcards
-    let touchStartX = 0;
+    // Touch swipe for mobile flashcards (intent lock + anti-accidental thresholds)
+    const SWIPE_DEADZONE_PX = 12;          // Dead zone before locking swipe vs scroll
+    const SWIPE_AXIS_RATIO = 1.8;          // |dx| > |dy| * 1.8 (~29 deg from horizontal)
+    const SWIPE_MIN_DISTANCE_PX = 75;      // Minimum horizontal distance in px (no fast-flick bypass)
+    const SWIPE_MIN_WIDTH_RATIO = 0.22;    // Minimum horizontal distance as ratio of card width
+    const SWIPE_MAX_VERTICAL_DRIFT_PX = 45;// Cancel swipe if total |dy| exceeds this on release
+    const SWIPE_SCROLL_COOLDOWN_MS = 250;  // Ignore swipe starts shortly after scrolling
+    const SWIPE_EDGE_GUARD_PX = 20;        // Avoid fighting iOS Safari edge back/forward gestures
+    const SWIPE_SUPPRESS_CLICK_MS = 350;   // Swallow synthetic click right after drag/swipe
+
     const cardArea = document.getElementById('flashcard-area');
+    let lastPageScrollAt = 0;
+    let suppressSwipeClickUntil = 0;
+    const swipeState = {
+      active: false,
+      touchId: null,
+      startX: 0,
+      startY: 0,
+      lock: null, // null | 'swipe' | 'scroll'
+      movedPastDeadzone: false,
+      cardWidth: 0
+    };
+
+    window.addEventListener('scroll', () => {
+      lastPageScrollAt = Date.now();
+    }, { passive: true, capture: true });
+
+    function resetSwipeGesture() {
+      swipeState.active = false;
+      swipeState.touchId = null;
+      swipeState.startX = 0;
+      swipeState.startY = 0;
+      swipeState.lock = null;
+      swipeState.movedPastDeadzone = false;
+      swipeState.cardWidth = 0;
+      cardArea.classList.remove('is-swiping');
+      cardArea.style.transform = '';
+    }
+
+    function isSwipeExcludedTarget(target) {
+      if (!target || typeof target.closest !== 'function') return false;
+      if (target.closest('button, a, input, select, textarea, summary, label, [role="button"], [contenteditable="true"]')) {
+        return true;
+      }
+      let el = target;
+      while (el && el !== cardArea) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+          const overflowX = window.getComputedStyle(el).overflowX;
+          if (overflowX === 'auto' || overflowX === 'scroll') return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
+    }
+
+    function findTouchById(touchList, id) {
+      for (let i = 0; i < touchList.length; i++) {
+        if (touchList[i].identifier === id) return touchList[i];
+      }
+      return null;
+    }
+
+    cardArea.addEventListener('click', (e) => {
+      if (Date.now() < suppressSwipeClickUntil) {
+        suppressSwipeClickUntil = 0;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
     cardArea.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 1) touchStartX = e.touches[0].clientX;
+      resetSwipeGesture();
+      if (e.touches.length !== 1) return;
+      if (Date.now() - lastPageScrollAt < SWIPE_SCROLL_COOLDOWN_MS) return;
+      const touch = e.touches[0];
+      if (touch.clientX < SWIPE_EDGE_GUARD_PX || touch.clientX > window.innerWidth - SWIPE_EDGE_GUARD_PX) return;
+      if (isSwipeExcludedTarget(e.target)) return;
+
+      swipeState.active = true;
+      swipeState.touchId = touch.identifier;
+      swipeState.startX = touch.clientX;
+      swipeState.startY = touch.clientY;
+      swipeState.cardWidth = cardArea.getBoundingClientRect().width || 0;
     }, { passive: true });
+
+    cardArea.addEventListener('touchmove', (e) => {
+      if (!swipeState.active) return;
+      if (e.touches.length > 1) {
+        resetSwipeGesture();
+        return;
+      }
+      const touch = findTouchById(e.touches, swipeState.touchId);
+      if (!touch) return;
+
+      const dx = touch.clientX - swipeState.startX;
+      const dy = touch.clientY - swipeState.startY;
+      const absDx = Math.abs(dx);
+      const absDy = Math.abs(dy);
+
+      if (swipeState.lock === 'scroll') return;
+
+      if (swipeState.lock === null) {
+        if (Math.hypot(dx, dy) <= SWIPE_DEADZONE_PX) return;
+        swipeState.movedPastDeadzone = true;
+        if (absDx > absDy * SWIPE_AXIS_RATIO) {
+          swipeState.lock = 'swipe';
+          cardArea.classList.add('is-swiping');
+        } else {
+          swipeState.lock = 'scroll';
+          return;
+        }
+      }
+
+      // Locked as 'swipe': block page scroll only when cancelable and follow finger horizontally
+      if (e.cancelable) e.preventDefault();
+      cardArea.style.transform = `translate3d(${dx}px, 0, 0)`;
+    }, { passive: false });
+
     cardArea.addEventListener('touchend', (e) => {
-      if (!e.changedTouches.length) return;
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      if (Math.abs(dx) > 55) {
+      if (!swipeState.active) return;
+      const touch = findTouchById(e.changedTouches, swipeState.touchId);
+      if (!touch) {
+        if (e.touches.length === 0) resetSwipeGesture();
+        return;
+      }
+
+      const dx = touch.clientX - swipeState.startX;
+      const dy = touch.clientY - swipeState.startY;
+      const absDx = Math.abs(dx);
+      const absDy = Math.abs(dy);
+      const wasSwipe = swipeState.lock === 'swipe';
+      const movedPastDeadzone = swipeState.movedPastDeadzone;
+      const cardWidth = swipeState.cardWidth || cardArea.getBoundingClientRect().width || 0;
+
+      resetSwipeGesture();
+
+      if (movedPastDeadzone || wasSwipe) {
+        suppressSwipeClickUntil = Date.now() + SWIPE_SUPPRESS_CLICK_MS;
+      }
+      if (!wasSwipe) return;
+
+      const minDistance = Math.max(SWIPE_MIN_DISTANCE_PX, cardWidth * SWIPE_MIN_WIDTH_RATIO);
+      if (absDx >= minDistance && absDx > absDy * SWIPE_AXIS_RATIO && absDy <= SWIPE_MAX_VERTICAL_DRIFT_PX) {
         if (dx < 0) goNextCard();
         else goPrevCard();
       }
+    }, { passive: true });
+
+    cardArea.addEventListener('touchcancel', () => {
+      if (swipeState.active && (swipeState.movedPastDeadzone || swipeState.lock === 'swipe')) {
+        suppressSwipeClickUntil = Date.now() + SWIPE_SUPPRESS_CLICK_MS;
+      }
+      resetSwipeGesture();
     }, { passive: true });
 
     // Keyboard shortcuts

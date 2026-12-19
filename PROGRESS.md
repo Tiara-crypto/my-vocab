@@ -4,8 +4,9 @@
 > **Task Tracker (Google Sheets):** [專案任務追蹤表 (Antigravity ↔ Gemini)](https://docs.google.com/spreadsheets/d/1Oi76T9gByzHrx6ySD_jzkb2lMhscseAXjMHsTffZth0/edit)
 
 ## Current Status
-- **Latest commit:** Add 12/19 quiz deck (81 words), 74 new AI study notes (2669 total), and `【熟詞僻義】` support (`sw.js` v16)
+- **Latest commit:** Optimize flashcard touch swipe gesture with intent lock & anti-accidental thresholds (`sw.js` v17)
 - **Recent milestones:**
+  - `2026-12-19` Upgrade flashcard mobile touch swipe logic (`index.html`): 12px deadzone, 1.8x axis-ratio intent lock (`'swipe'`/`'scroll'`), min distance `max(75px, 22% width)`, max vertical drift `45px`, `touch-action: pan-y`, 250ms scroll cooldown, 20px edge guard, interactive/h-scroll exclusion, `touchcancel` reset, click suppression after drag/swipe; bump `sw.js` to v17
   - `2026-12-18` Add `12/19 小考專區` (81 words) to Google Sheets + `專區目錄`, add 74 new AI notes (7 reused, 2669 total), support `【熟詞僻義】` in polysemy filter/merge, backfill 2 legacy cloze items (`grazing`, `shrink back`), bump `sw.js` to v16
   - `2026-12-17` Convert cards/list category selector to collapsible flex-wrap panel (`sw.js` v15)
   - `ced27cd` Add one-tap AI recommended study notes for all 2595 words
