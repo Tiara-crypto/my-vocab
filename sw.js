@@ -1,13 +1,5 @@
-const CACHE_NAME = 'my-vocab-shell-v20';
-const AUDIO_CACHE_NAME = 'my-vocab-audio-v1';
+const CACHE_NAME = 'my-vocab-shell-v21';
 const SHELL_URLS = ['./', './index.html', './examples-patch.js', './nv-polysemy-pack.js', './ai-notes-pack.js', './kk-pack.js'];
-
-function isAllowedAudioRequest(url) {
-  return (
-    (url.hostname === 'ssl.gstatic.com' && url.pathname.startsWith('/dictionary/static/sounds/')) ||
-    (url.hostname === 'dict.youdao.com' && url.pathname === '/dictvoice')
-  );
-}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -28,7 +20,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME && key !== AUDIO_CACHE_NAME)
+          .filter((key) => key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
@@ -40,21 +32,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-
-  // Audio hosts: network-first so online iOS Safari Range requests stay native;
-  // fall back to my-vocab-audio-v1 when offline.
-  if (url.origin !== self.location.origin) {
-    if (!isAllowedAudioRequest(url)) return;
-    event.respondWith(
-      fetch(req).catch(async () => {
-        const cache = await caches.open(AUDIO_CACHE_NAME);
-        const cached = await cache.match(url.href);
-        if (cached) return cached;
-        return Response.error();
-      })
-    );
-    return;
-  }
+  if (url.origin !== self.location.origin) return;
 
   const isHtmlShell = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
   const isPatchJs = url.pathname.endsWith('/examples-patch.js');
