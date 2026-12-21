@@ -1,5 +1,5 @@
-const CACHE_NAME = 'my-vocab-shell-v21';
-const SHELL_URLS = ['./', './index.html', './examples-patch.js', './nv-polysemy-pack.js', './ai-notes-pack.js', './kk-pack.js'];
+const CACHE_NAME = 'my-vocab-shell-v22';
+const SHELL_URLS = ['./', './index.html', './examples-patch.js', './nv-polysemy-pack.js', './ai-notes-pack.js', './kk-pack.js', './cloze-distractors-pack.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -39,9 +39,10 @@ self.addEventListener('fetch', (event) => {
   const isNvPackJs = url.pathname.endsWith('/nv-polysemy-pack.js');
   const isAiNotesJs = url.pathname.endsWith('/ai-notes-pack.js');
   const isKkPackJs = url.pathname.endsWith('/kk-pack.js');
-  if (!isHtmlShell && !isPatchJs && !isNvPackJs && !isAiNotesJs && !isKkPackJs) return;
+  const isClozeDistJs = url.pathname.endsWith('/cloze-distractors-pack.js');
+  if (!isHtmlShell && !isPatchJs && !isNvPackJs && !isAiNotesJs && !isKkPackJs && !isClozeDistJs) return;
 
-  const shellRelPath = isHtmlShell ? './index.html' : isPatchJs ? './examples-patch.js' : isNvPackJs ? './nv-polysemy-pack.js' : isAiNotesJs ? './ai-notes-pack.js' : './kk-pack.js';
+  const shellRelPath = isHtmlShell ? './index.html' : isPatchJs ? './examples-patch.js' : isNvPackJs ? './nv-polysemy-pack.js' : isAiNotesJs ? './ai-notes-pack.js' : isKkPackJs ? './kk-pack.js' : './cloze-distractors-pack.js';
   const cacheKey = new URL(shellRelPath, self.registration.scope).href;
 
   event.respondWith(
