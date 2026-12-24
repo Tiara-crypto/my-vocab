@@ -148,5 +148,14 @@ window.CLOZE_DISTRACTORS = {
   "casualty": [{"word":"causality","pos":"n.","zh":"因果關係（拼字陷阱）"},{"word":"capacity","pos":"n.","zh":"容量；能力"},{"word":"penalty","pos":"n.","zh":"處罰、罰金"}],
   "elastic": [{"word":"plastic","pos":"adj.","zh":"塑膠的；可塑的"},{"word":"drastic","pos":"adj.","zh":"劇烈的、極端的"},{"word":"static","pos":"adj.","zh":"靜止的、不變的"}],
   "cylindrical": [{"word":"spherical","pos":"adj.","zh":"球形的"},{"word":"rectangular","pos":"adj.","zh":"長方形的"},{"word":"vertical","pos":"adj.","zh":"垂直的"}],
-  "aquarium": [{"word":"auditorium","pos":"n.","zh":"禮堂、大廳"},{"word":"stadium","pos":"n.","zh":"體育場"},{"word":"museum","pos":"n.","zh":"博物館"}]
+  "aquarium": [{"word":"auditorium","pos":"n.","zh":"禮堂、大廳"},{"word":"stadium","pos":"n.","zh":"體育場"},{"word":"museum","pos":"n.","zh":"博物館"}],
+  "raid": [{"word":"parade","pos":"n.","zh":"遊行、閱兵"},{"word":"aid","pos":"n.","zh":"援助、協助（拼字陷阱）"},{"word":"trade","pos":"n.","zh":"貿易、交易"}],
+  "fierce": [{"word":"mild","pos":"adj.","zh":"溫和的、輕微的"},{"word":"scarce","pos":"adj.","zh":"稀缺的、缺乏的"},{"word":"vague","pos":"adj.","zh":"模糊的、含糊的"}],
+  "gland": [{"word":"joint","pos":"n.","zh":"關節；接縫"},{"word":"vein","pos":"n.","zh":"靜脈；葉脈"},{"word":"nerve","pos":"n.","zh":"神經；勇氣"}],
+  "get along": [{"word":"give away","pos":"phr.","zh":"贈送；洩露"},{"word":"drop out","pos":"phr.","zh":"退出、輟學"},{"word":"break down","pos":"phr.","zh":"故障；情緒崩潰"}],
+  "reincarnation": [{"word":"immigration","pos":"n.","zh":"移民入境"},{"word":"civilization","pos":"n.","zh":"文明、文化"},{"word":"imagination","pos":"n.","zh":"想像力"}],
+  "all up to": [{"word":"out of touch with","pos":"phr.","zh":"與…失去聯繫"},{"word":"in charge of","pos":"phr.","zh":"負責、主管"},{"word":"sick of","pos":"phr.","zh":"對…感到厭煩"}],
+  "only to": [{"word":"in order to","pos":"phr.","zh":"為了、以便"},{"word":"so as to","pos":"phr.","zh":"為了、以便"},{"word":"used to","pos":"phr.","zh":"過去曾經"}],
+  "prior to": [{"word":"contrary to","pos":"phr.","zh":"與…相反"},{"word":"due to","pos":"phr.","zh":"由於、因為"},{"word":"similar to","pos":"phr.","zh":"與…相似"}],
+  "so as to": [{"word":"only to","pos":"phr.","zh":"結果卻…（意外轉折）"},{"word":"prior to","pos":"phr.","zh":"在…之前（接 N/V-ing）"},{"word":"as for","pos":"phr.","zh":"至於…（接 N）"}]
 };

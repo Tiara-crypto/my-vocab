@@ -2796,5 +2796,12 @@ window.AI_NOTES = {
   "casualty": "【易混必辨】**casualty**（傷亡人員、罹難者，多用複數 **heavy/no casualties**；英式亦指醫院急診室）源自 casual（意外事件）！千萬別與 **causality**（因果關係，源自 cause）或 **casual**（隨意的）混淆！",
   "elastic": "【易混對比】**elastic** 側重物理「**可拉伸回彈的、有伸縮性的**」（如 **elastic waistband / band** 鬆緊帶／橡皮筋），亦指經濟「有彈性的」；對比 **resilient** 側重受創後「**迅速復原的韌性**」。",
   "cylindrical": "cylinder（圓柱體、汽缸）去 er 加 -ical→形容詞「**圓柱形的、圓筒狀的**」，自然科學與實驗文章高頻搭配 **cylindrical containers / tubes / shape**。注意拼字為 **cylin-**！",
-  "aquarium": "aqu-（水，同 aquatic / aqueous）＋-arium（場所）→「**水族館；魚缸、水族箱**」，注意不規則複數可為 **aquariums** 或拉丁複數 **aquaria**；發音重音在第二音節 əˈkwɛrɪəm。"
+  "aquarium": "aqu-（水，同 aquatic / aqueous）＋-arium（場所）→「**水族館；魚缸、水族箱**」，注意不規則複數可為 **aquariums** 或拉丁複數 **aquaria**；發音重音在第二音節 əˈkwɛrɪəm。",
+  "fierce": "形容「**兇猛的、激烈的、強烈的**」，學測閱測與寫作高頻搭配：**fierce competition**（激烈競爭）、**fierce criticism/opposition**（強烈批評／反對）、**a fierce storm**（狂風暴雨）；副詞 **fiercely**。切勿與 **fear**（恐懼）混拼。",
+  "gland": "源自拉丁 glans（橡實，因外觀似橡實）→生物與醫療閱讀常見「**腺體**」，必背搭配 **thyroid gland**（甲狀腺）、**sweat gland**（汗腺）、**salivary gland**（唾液腺）。別與 **grand**（宏偉的）或 **glance**（一瞥）混淆！",
+  "get along": "【一字多義】①**相處融洽**，接對象必加 **with**（**get along well with sb.**＝get on with）；②**進展順利**（How are you getting along with your project?）；③**勉強過活、應付**（get along on a tight budget）。",
+  "reincarnation": "re-（再）＋in-（進入）＋carn-（肉體，同 carnivore 肉食動物／carnival 嘉年華）＋-ation→「**轉世、輪迴、投胎**」，宗教與文化閱讀常搭 **believe in reincarnation**、**be a reincarnation of**（…的化身）。",
+  "all up to": "必背句型 **It is (all) up to sb./sth.**（完全取決於…、全由…決定，如 It's all up to the weather forecast / you.）。【易混必辨】**be up to sth.**（正在密謀／從事某事，常帶鬼祟感）vs. **live up to**（符合／不辜負期望）！",
+  "only to": "【高頻考點】逗號＋**only to + 原形 V** 作結果不定詞，專表「**結果卻…、沒想到竟…**」（出乎意料且多帶失望／負面轉折，如 rushed to the station, only to find...）。對比 **never to V**（從此再也沒…）。",
+  "so as to": "【高頻考點】表目的「**為了、以便**」，後接**原形 V**，否定式必把 not 放 to 前：**so as not to + V**（以免…）。與 **in order to + V** 同義，但 **so as to 不可置於句首**（in order to 可以）！"
 };
