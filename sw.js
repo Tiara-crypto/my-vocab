@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-vocab-shell-v25';
+const CACHE_NAME = 'my-vocab-shell-v26';
 const SHELL_URLS = ['./', './index.html', './examples-patch.js', './nv-polysemy-pack.js', './ai-notes-pack.js', './kk-pack.js', './gsat-high-freq-pack.js', './cloze-distractors-pack.js'];
 
 self.addEventListener('install', (event) => {
@@ -20,7 +20,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key !== CACHE_NAME && key !== 'my-vocab-audio-v1')
           .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
